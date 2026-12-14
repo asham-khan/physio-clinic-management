@@ -37,6 +37,9 @@ yarn-error.log*
 # vercel
 .vercel
 
+# local-only progress tracking, not published
+/PROJECT_STATUS.md
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
