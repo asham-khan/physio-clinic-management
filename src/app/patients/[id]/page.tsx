@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
@@ -25,12 +26,35 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     ? await prisma.user.findMany({ where: { role: "PHYSIO", active: true } })
     : [];
 
+  const canScheduleVisits = hasPermission(user.role, "visits.manage");
+  const visits = hasPermission(user.role, "visits.view")
+    ? await prisma.visit.findMany({
+        where: {
+          patientId: patient.id,
+          deletedAt: null,
+          ...(user.role === "PHYSIO" ? { physioId: user.id } : {}),
+        },
+        orderBy: { visitNumber: "desc" },
+        include: { physio: true },
+      })
+    : [];
+
   return (
     <AppShell user={user}>
-      <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-        {patient.fullName}{" "}
-        <span className="text-base font-normal text-zinc-500">{patient.patientNumber}</span>
-      </h1>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
+          {patient.fullName}{" "}
+          <span className="text-base font-normal text-zinc-500">{patient.patientNumber}</span>
+        </h1>
+        {canScheduleVisits && (
+          <Link
+            href={`/visits/new?patientId=${patient.id}`}
+            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            Schedule visit
+          </Link>
+        )}
+      </div>
 
       {canEditFull && (
         <PatientForm
@@ -60,6 +84,23 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             className="sm:col-span-2"
           />
         </dl>
+      )}
+
+      {visits.length > 0 && (
+        <div className="mt-8 max-w-2xl">
+          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Visit history</h2>
+          <ul className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+            {visits.map((visit) => (
+              <li key={visit.id} className="flex items-center justify-between px-4 py-2">
+                <span>
+                  Visit #{visit.visitNumber} — {visit.scheduledAt.toLocaleDateString()}{" "}
+                  <span className="text-zinc-500">({visit.physio?.name ?? "unassigned"})</span>
+                </span>
+                <span className="text-zinc-500">{visit.status.replace("_", " ")}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </AppShell>
   );
