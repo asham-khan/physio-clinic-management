@@ -1,0 +1,107 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { hasPermission } from "@/lib/permissions";
+import { prisma } from "@/lib/prisma";
+import { AppShell } from "@/components/app-shell";
+
+export default async function PatientsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  if (!hasPermission(user.role, "patients.view")) redirect("/dashboard");
+
+  const { q } = await searchParams;
+  const query = q?.trim();
+
+  const patients = await prisma.patient.findMany({
+    where: {
+      deletedAt: null,
+      ...(query
+        ? {
+            OR: [
+              { fullName: { contains: query, mode: "insensitive" } },
+              { patientNumber: { contains: query, mode: "insensitive" } },
+              { phone: { contains: query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    orderBy: { createdAt: "desc" },
+    take: 100,
+    include: { assignedPhysio: true },
+  });
+
+  return (
+    <AppShell user={user}>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Patients</h1>
+        {hasPermission(user.role, "patients.create") && (
+          <Link
+            href="/patients/new"
+            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            Register patient
+          </Link>
+        )}
+      </div>
+
+      <form className="mt-4" action="/patients">
+        <input
+          type="search"
+          name="q"
+          defaultValue={query}
+          placeholder="Search by name, patient number, or phone"
+          className="w-full max-w-md rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
+        />
+      </form>
+
+      <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+        <table className="w-full text-sm">
+          <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
+            <tr>
+              <th className="px-4 py-2">Patient #</th>
+              <th className="px-4 py-2">Name</th>
+              <th className="px-4 py-2">Phone</th>
+              <th className="px-4 py-2">Assigned physio</th>
+              <th className="px-4 py-2">Registered</th>
+            </tr>
+          </thead>
+          <tbody>
+            {patients.map((patient) => (
+              <tr
+                key={patient.id}
+                className="border-t border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+              >
+                <td className="px-4 py-2">
+                  <Link href={`/patients/${patient.id}`} className="font-medium text-zinc-900 dark:text-zinc-50">
+                    {patient.patientNumber}
+                  </Link>
+                  {patient.isTestRecord && (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                      TEST
+                    </span>
+                  )}
+                </td>
+                <td className="px-4 py-2">{patient.fullName}</td>
+                <td className="px-4 py-2">{patient.phone ?? "—"}</td>
+                <td className="px-4 py-2">{patient.assignedPhysio?.name ?? "—"}</td>
+                <td className="px-4 py-2">{patient.registrationDate.toLocaleDateString()}</td>
+              </tr>
+            ))}
+            {patients.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-4 py-8 text-center text-zinc-500">
+                  No patients found.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </AppShell>
+  );
+}
