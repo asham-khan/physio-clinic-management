@@ -1,0 +1,241 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  RECEPTIONIST
+  PHYSIO
+  ASSISTANT
+}
+
+enum VisitStatus {
+  SCHEDULED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  OTHER
+}
+
+enum PaymentType {
+  FULL
+  PARTIAL
+  ADVANCE
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  username     String   @unique
+  passwordHash String
+  role         Role
+  phone        String?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  sessions            Session[]
+  patientsAssigned    Patient[]        @relation("AssignedPhysio")
+  visitsAsPhysio      Visit[]          @relation("VisitPhysio")
+  clinicalNotes       ClinicalNote[]   @relation("NoteAuthor")
+  attendance          StaffAttendance[]
+  leaveRequests       LeaveRequest[]   @relation("LeaveRequester")
+  leaveApprovals      LeaveRequest[]   @relation("LeaveApprover")
+  auditEntries        AuditLog[]       @relation("AuditActor")
+  discountsAuthorized Payment[]        @relation("DiscountAuthorizer")
+
+  createdPatients  Patient[]      @relation("PatientCreatedBy")
+  createdVisits    Visit[]        @relation("VisitCreatedBy")
+  createdCharges   VisitCharge[]  @relation("ChargeCreatedBy")
+  createdPayments  Payment[]      @relation("PaymentCreatedBy")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  ip        String?
+  userAgent String?
+
+  @@index([userId])
+}
+
+model Patient {
+  id                     String    @id @default(cuid())
+  patientNumber          String    @unique
+  fullName               String
+  dob                    DateTime?
+  gender                 String?
+  phone                  String?
+  address                String?
+  emergencyContactName   String?
+  emergencyContactPhone  String?
+  medicalHistorySummary  String?
+  knownAllergies         String?
+  referringDoctor        String?
+  registrationDate       DateTime  @default(now())
+  assignedPhysioId       String?
+  assignedPhysio         User?     @relation("AssignedPhysio", fields: [assignedPhysioId], references: [id])
+  isTestRecord           Boolean   @default(false)
+  createdById            String
+  createdBy              User      @relation("PatientCreatedBy", fields: [createdById], references: [id])
+  createdAt              DateTime  @default(now())
+  deletedAt              DateTime?
+
+  visits Visit[]
+
+  @@index([isTestRecord])
+}
+
+model Visit {
+  id            String      @id @default(cuid())
+  patientId     String
+  patient       Patient     @relation(fields: [patientId], references: [id])
+  visitNumber   Int
+  scheduledAt   DateTime
+  checkedInAt   DateTime?
+  checkedOutAt  DateTime?
+  status        VisitStatus @default(SCHEDULED)
+  physioId      String?
+  physio        User?       @relation("VisitPhysio", fields: [physioId], references: [id])
+  createdById   String
+  createdBy     User        @relation("VisitCreatedBy", fields: [createdById], references: [id])
+  createdAt     DateTime    @default(now())
+  deletedAt     DateTime?
+
+  clinicalNotes ClinicalNote[]
+  charges       VisitCharge[]
+  payments      Payment[]
+
+  @@unique([patientId, visitNumber])
+  @@index([patientId])
+  @@index([scheduledAt])
+}
+
+// Append-only / event-sourced: the application layer must never UPDATE a row here.
+// Corrections create a new row with supersedesId pointing at the prior note.
+model ClinicalNote {
+  id                   String   @id @default(cuid())
+  visitId              String
+  visit                Visit    @relation(fields: [visitId], references: [id])
+  patientId            String
+  authorId             String
+  author               User     @relation("NoteAuthor", fields: [authorId], references: [id])
+  painScoreBefore       Int?
+  painScoreAfter         Int?
+  assessmentText       String?
+  treatmentText        String?
+  modalities           Json?
+  exercises            Json?
+  patientResponseText  String?
+  progressNotes        String?
+  homeExercisePlanText String?
+  nextSessionPlanText  String?
+  supersedesId         String?  @unique
+  supersedes           ClinicalNote? @relation("NoteRevision", fields: [supersedesId], references: [id])
+  supersededBy         ClinicalNote? @relation("NoteRevision")
+  revisionReason       String?
+  createdAt            DateTime @default(now())
+
+  @@index([visitId])
+  @@index([patientId])
+}
+
+model VisitCharge {
+  id          String   @id @default(cuid())
+  visitId     String
+  visit       Visit    @relation(fields: [visitId], references: [id])
+  description String
+  amount      Decimal  @db.Decimal(10, 2)
+  createdById String
+  createdBy   User     @relation("ChargeCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+
+  @@index([visitId])
+}
+
+model Payment {
+  id                   String        @id @default(cuid())
+  visitId              String
+  visit                Visit         @relation(fields: [visitId], references: [id])
+  patientId            String
+  amount               Decimal       @db.Decimal(10, 2)
+  method               PaymentMethod
+  paymentType          PaymentType
+  discountAmount       Decimal       @default(0) @db.Decimal(10, 2)
+  discountAuthorizedById String?
+  discountAuthorizedBy  User?        @relation("DiscountAuthorizer", fields: [discountAuthorizedById], references: [id])
+  notes                String?
+  createdById          String
+  createdBy            User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  createdAt            DateTime      @default(now())
+
+  @@index([visitId])
+  @@index([patientId])
+}
+
+model StaffAttendance {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id])
+  date        DateTime  @db.Date
+  checkInAt   DateTime?
+  checkOutAt  DateTime?
+
+  @@unique([userId, date])
+}
+
+model LeaveRequest {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation("LeaveRequester", fields: [userId], references: [id])
+  startDate    DateTime    @db.Date
+  endDate      DateTime    @db.Date
+  reason       String?
+  status       LeaveStatus @default(PENDING)
+  approvedById String?
+  approvedBy   User?       @relation("LeaveApprover", fields: [approvedById], references: [id])
+  createdAt    DateTime    @default(now())
+}
+
+// Generic audit trail for every entity except ClinicalNote, which audits itself
+// via the supersedesId chain.
+model AuditLog {
+  id         String      @id @default(cuid())
+  actorId    String
+  actor      User        @relation("AuditActor", fields: [actorId], references: [id])
+  entityType String
+  entityId   String
+  action     AuditAction
+  diff       Json?
+  createdAt  DateTime    @default(now())
+
+  @@index([entityType, entityId])
+}
