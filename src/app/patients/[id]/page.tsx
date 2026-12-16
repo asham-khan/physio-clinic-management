@@ -7,6 +7,7 @@ import { AppShell } from "@/components/app-shell";
 import { PatientForm } from "@/components/patient-form";
 import { updatePatientAction, updatePatientClinicalFieldsAction } from "../actions";
 import { ClinicalFieldsForm } from "@/components/clinical-fields-form";
+import { modalitiesLabel } from "@/lib/clinical-notes";
 
 export default async function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -38,6 +39,16 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         include: { physio: true },
       })
     : [];
+
+  // Current (head) note per visit, only for roles allowed to read clinical notes.
+  // `visits` is already scoped to the physio's own visits above.
+  const headNotes = hasPermission(user.role, "clinicalNotes.view")
+    ? await prisma.clinicalNote.findMany({
+        where: { visitId: { in: visits.map((v) => v.id) }, supersededBy: null },
+      })
+    : [];
+  const noteByVisit = new Map(headNotes.map((n) => [n.visitId, n]));
+  const timeline = visits.filter((v) => noteByVisit.has(v.id));
 
   return (
     <AppShell user={user}>
@@ -93,13 +104,51 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             {visits.map((visit) => (
               <li key={visit.id} className="flex items-center justify-between px-4 py-2">
                 <span>
-                  Visit #{visit.visitNumber} — {visit.scheduledAt.toLocaleDateString()}{" "}
+                  <Link href={`/visits/${visit.id}`} className="underline">
+                    Visit #{visit.visitNumber}
+                  </Link> — {visit.scheduledAt.toLocaleDateString()}{" "}
                   <span className="text-zinc-500">({visit.physio?.name ?? "unassigned"})</span>
                 </span>
                 <span className="text-zinc-500">{visit.status.replace("_", " ")}</span>
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {timeline.length > 0 && (
+        <div className="mt-8 max-w-2xl">
+          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Treatment timeline</h2>
+          <div className="mt-2 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <table className="w-full text-sm">
+              <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
+                <tr>
+                  <th className="px-4 py-2">Visit</th>
+                  <th className="px-4 py-2">Pain</th>
+                  <th className="px-4 py-2">Modalities</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timeline.map((visit) => {
+                  const note = noteByVisit.get(visit.id)!;
+                  return (
+                    <tr key={visit.id} className="border-t border-zinc-200 dark:border-zinc-800">
+                      <td className="px-4 py-2">
+                        <Link href={`/visits/${visit.id}`} className="underline">
+                          #{visit.visitNumber}
+                        </Link>{" "}
+                        <span className="text-zinc-500">{visit.scheduledAt.toLocaleDateString()}</span>
+                      </td>
+                      <td className="px-4 py-2">
+                        {note.painScoreBefore ?? "—"} → {note.painScoreAfter ?? "—"}
+                      </td>
+                      <td className="px-4 py-2">{modalitiesLabel(note.modalities) || "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </AppShell>

@@ -35,6 +35,18 @@ export default async function VisitsPage({
     include: { patient: true, physio: true },
   });
 
+  const canSeeNotes = hasPermission(user.role, "clinicalNotes.view");
+  const notedVisitIds = canSeeNotes
+    ? new Set(
+        (
+          await prisma.clinicalNote.findMany({
+            where: { visitId: { in: visits.map((v) => v.id) }, supersededBy: null },
+            select: { visitId: true },
+          })
+        ).map((n) => n.visitId)
+      )
+    : new Set<string>();
+
   const canCheckInOut = hasPermission(user.role, "visits.checkInOut");
   const canManage = hasPermission(user.role, "visits.manage");
 
@@ -81,6 +93,7 @@ export default async function VisitsPage({
               <th className="px-4 py-2">Visit #</th>
               <th className="px-4 py-2">Physio</th>
               <th className="px-4 py-2">Status</th>
+              {canSeeNotes && <th className="px-4 py-2">Note</th>}
               <th className="px-4 py-2">Actions</th>
             </tr>
           </thead>
@@ -96,11 +109,20 @@ export default async function VisitsPage({
                   </Link>{" "}
                   <span className="text-zinc-500">{visit.patient.patientNumber}</span>
                 </td>
-                <td className="px-4 py-2">#{visit.visitNumber}</td>
+                <td className="px-4 py-2">
+                  <Link href={`/visits/${visit.id}`} className="underline">
+                    #{visit.visitNumber}
+                  </Link>
+                </td>
                 <td className="px-4 py-2">{visit.physio?.name ?? "—"}</td>
                 <td className="px-4 py-2">
                   <StatusBadge status={visit.status} />
                 </td>
+                {canSeeNotes && (
+                  <td className="px-4 py-2">
+                    <NoteIndicator visitId={visit.id} status={visit.status} hasNote={notedVisitIds.has(visit.id)} />
+                  </td>
+                )}
                 <td className="px-4 py-2">
                   <VisitActions
                     visitId={visit.id}
@@ -113,7 +135,7 @@ export default async function VisitsPage({
             ))}
             {visits.length === 0 && (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={canSeeNotes ? 7 : 6} className="px-4 py-8 text-center text-zinc-500">
                   No visits scheduled for this date.
                 </td>
               </tr>
@@ -140,4 +162,22 @@ function StatusBadge({ status }: { status: string }) {
       {status.replace("_", " ")}
     </span>
   );
+}
+
+function NoteIndicator({ visitId, status, hasNote }: { visitId: string; status: string; hasNote: boolean }) {
+  if (hasNote) {
+    return (
+      <Link href={`/visits/${visitId}`} className="text-xs font-medium text-green-700 dark:text-green-400">
+        Note ✓
+      </Link>
+    );
+  }
+  if (status === "CHECKED_IN" || status === "IN_PROGRESS" || status === "COMPLETED") {
+    return (
+      <Link href={`/visits/${visitId}`} className="text-xs font-medium text-amber-700 dark:text-amber-400">
+        Note needed
+      </Link>
+    );
+  }
+  return <span className="text-xs text-zinc-400">—</span>;
 }
