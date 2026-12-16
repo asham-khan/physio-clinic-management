@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { Patient, User } from "@prisma/client";
+import { ModalitiesPicker } from "@/components/modalities-picker";
 
 type Action = (
   prevState: { error?: string } | undefined,
@@ -66,18 +67,10 @@ export function PatientForm({
           ))}
         </select>
       </div>
-      <TextArea
-        label="Medical history / known allergies"
-        name="medicalHistorySummary"
-        defaultValue={patient?.medicalHistorySummary ?? undefined}
-        className="sm:col-span-2"
-      />
-      <Field
-        label="Known allergies"
-        name="knownAllergies"
-        defaultValue={patient?.knownAllergies ?? undefined}
-        className="sm:col-span-2"
-      />
+      <h2 className="mt-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50 sm:col-span-2">
+        Clinical details
+      </h2>
+      <ClinicalIntakeFields patient={patient} />
 
       <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400 sm:col-span-2">
         <input type="checkbox" name="isTestRecord" defaultChecked={patient?.isTestRecord} />
@@ -132,6 +125,50 @@ function Field({
         className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
       />
     </div>
+  );
+}
+
+/**
+ * Clinical intake section, shared by the full registration form and the
+ * physio's clinical-only edit form. Expects a 2-column grid parent.
+ */
+export function ClinicalIntakeFields({ patient }: { patient?: Patient }) {
+  return (
+    <>
+      <TextArea
+        label="Present complaint"
+        name="presentComplaint"
+        defaultValue={patient?.presentComplaint ?? undefined}
+        className="sm:col-span-2"
+      />
+      <TextArea
+        label="Medical history"
+        name="medicalHistorySummary"
+        defaultValue={patient?.medicalHistorySummary ?? undefined}
+        className="sm:col-span-2"
+      />
+      <TextArea
+        label="Assessment"
+        name="assessment"
+        defaultValue={patient?.assessment ?? undefined}
+        className="sm:col-span-2"
+      />
+      <TextArea
+        label="Investigation"
+        name="investigation"
+        defaultValue={patient?.investigation ?? undefined}
+      />
+      <TextArea label="Diagnosis" name="diagnosis" defaultValue={patient?.diagnosis ?? undefined} />
+      <TextArea
+        label="Treatment plan"
+        name="treatmentPlan"
+        defaultValue={patient?.treatmentPlan ?? undefined}
+        className="sm:col-span-2"
+      />
+      <div className="sm:col-span-2">
+        <ModalitiesPicker name="modalities" label="Modalities" defaultValue={patient?.modalities} />
+      </div>
+    </>
   );
 }
 

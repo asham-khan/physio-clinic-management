@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { nextPatientNumber } from "@/lib/patient-number";
+import { mergeModalities } from "@/lib/modalities";
 
 const patientSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required"),
@@ -15,12 +16,45 @@ const patientSchema = z.object({
   address: z.string().optional(),
   emergencyContactName: z.string().optional(),
   emergencyContactPhone: z.string().optional(),
-  medicalHistorySummary: z.string().optional(),
-  knownAllergies: z.string().optional(),
   referringDoctor: z.string().optional(),
   assignedPhysioId: z.string().optional(),
   isTestRecord: z.coerce.boolean().optional(),
 });
+
+const clinicalFieldsSchema = z.object({
+  presentComplaint: z.string().max(5000).optional(),
+  medicalHistorySummary: z.string().max(5000).optional(),
+  assessment: z.string().max(5000).optional(),
+  investigation: z.string().max(5000).optional(),
+  diagnosis: z.string().max(5000).optional(),
+  treatmentPlan: z.string().max(5000).optional(),
+  modalities: z.array(z.string().trim().min(1).max(100)).max(30),
+});
+
+/** Clinical intake fields shared by the full and physio-only edit forms. Empty -> null. */
+function parseClinicalFields(formData: FormData) {
+  const parsed = clinicalFieldsSchema.parse({
+    presentComplaint: emptyToUndefined(formData.get("presentComplaint")),
+    medicalHistorySummary: emptyToUndefined(formData.get("medicalHistorySummary")),
+    assessment: emptyToUndefined(formData.get("assessment")),
+    investigation: emptyToUndefined(formData.get("investigation")),
+    diagnosis: emptyToUndefined(formData.get("diagnosis")),
+    treatmentPlan: emptyToUndefined(formData.get("treatmentPlan")),
+    modalities: mergeModalities(
+      formData.getAll("modalities").map(String),
+      emptyToUndefined(formData.get("modalitiesOther"))
+    ),
+  });
+  return {
+    presentComplaint: parsed.presentComplaint ?? null,
+    medicalHistorySummary: parsed.medicalHistorySummary ?? null,
+    assessment: parsed.assessment ?? null,
+    investigation: parsed.investigation ?? null,
+    diagnosis: parsed.diagnosis ?? null,
+    treatmentPlan: parsed.treatmentPlan ?? null,
+    modalities: parsed.modalities,
+  };
+}
 
 function emptyToUndefined(value: FormDataEntryValue | null): string | undefined {
   const str = value?.toString().trim();
@@ -36,8 +70,6 @@ function parsePatientForm(formData: FormData) {
     address: emptyToUndefined(formData.get("address")),
     emergencyContactName: emptyToUndefined(formData.get("emergencyContactName")),
     emergencyContactPhone: emptyToUndefined(formData.get("emergencyContactPhone")),
-    medicalHistorySummary: emptyToUndefined(formData.get("medicalHistorySummary")),
-    knownAllergies: emptyToUndefined(formData.get("knownAllergies")),
     referringDoctor: emptyToUndefined(formData.get("referringDoctor")),
     assignedPhysioId: emptyToUndefined(formData.get("assignedPhysioId")),
     isTestRecord: formData.get("isTestRecord") === "on",
@@ -51,6 +83,7 @@ export async function createPatientAction(
   const user = await requirePermission("patients.create");
 
   const parsed = parsePatientForm(formData);
+  const clinical = parseClinicalFields(formData);
 
   const patient = await prisma.$transaction(async (tx) => {
     const patientNumber = await nextPatientNumber(tx);
@@ -64,8 +97,7 @@ export async function createPatientAction(
         address: parsed.address,
         emergencyContactName: parsed.emergencyContactName,
         emergencyContactPhone: parsed.emergencyContactPhone,
-        medicalHistorySummary: parsed.medicalHistorySummary,
-        knownAllergies: parsed.knownAllergies,
+        ...clinical,
         referringDoctor: parsed.referringDoctor,
         assignedPhysioId: parsed.assignedPhysioId || undefined,
         isTestRecord: parsed.isTestRecord ?? false,
@@ -74,7 +106,7 @@ export async function createPatientAction(
     });
   });
 
-  await logAudit(user.id, "patient", patient.id, "CREATE", { ...parsed });
+  await logAudit(user.id, "patient", patient.id, "CREATE", { ...parsed, ...clinical });
   redirect(`/patients/${patient.id}`);
 }
 
@@ -89,6 +121,7 @@ export async function updatePatientAction(
   if (!existing || existing.deletedAt) return { error: "Patient not found." };
 
   const parsed = parsePatientForm(formData);
+  const clinical = parseClinicalFields(formData);
 
   await prisma.patient.update({
     where: { id: patientId },
@@ -100,22 +133,16 @@ export async function updatePatientAction(
       address: parsed.address,
       emergencyContactName: parsed.emergencyContactName,
       emergencyContactPhone: parsed.emergencyContactPhone,
-      medicalHistorySummary: parsed.medicalHistorySummary,
-      knownAllergies: parsed.knownAllergies,
+      ...clinical,
       referringDoctor: parsed.referringDoctor,
       assignedPhysioId: parsed.assignedPhysioId || null,
       isTestRecord: parsed.isTestRecord ?? false,
     },
   });
 
-  await logAudit(user.id, "patient", patientId, "UPDATE", { before: existing, after: parsed });
+  await logAudit(user.id, "patient", patientId, "UPDATE", { before: existing, after: { ...parsed, ...clinical } });
   redirect(`/patients/${patientId}`);
 }
-
-const clinicalFieldsSchema = z.object({
-  medicalHistorySummary: z.string().optional(),
-  knownAllergies: z.string().optional(),
-});
 
 /** Restricted update for the Physio role: only clinical fields, only on patients assigned to them. */
 export async function updatePatientClinicalFieldsAction(
@@ -131,10 +158,7 @@ export async function updatePatientClinicalFieldsAction(
     return { error: "You can only edit patients assigned to you." };
   }
 
-  const parsed = clinicalFieldsSchema.parse({
-    medicalHistorySummary: emptyToUndefined(formData.get("medicalHistorySummary")),
-    knownAllergies: emptyToUndefined(formData.get("knownAllergies")),
-  });
+  const parsed = parseClinicalFields(formData);
 
   await prisma.patient.update({
     where: { id: patientId },

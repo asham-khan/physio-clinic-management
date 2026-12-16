@@ -34,11 +34,22 @@ export default async function ClinicalNotePage({ params }: { params: Promise<{ i
     getPreviousNoteForPatient(visit.patientId, visit.visitNumber),
   ]);
 
+  // Values not on the current list (e.g. from before the list changed) move to
+  // the "Other" box so revising/pre-filling doesn't silently drop them.
+  const splitMods = (json: Parameters<typeof asModalities>[0]) => {
+    const { selected, other } = asModalities(json);
+    const known = selected.filter((m) => (MODALITIES as readonly string[]).includes(m));
+    const unknown = selected.filter((m) => !(MODALITIES as readonly string[]).includes(m));
+    return {
+      modalitiesSelected: known,
+      modalitiesOther: [...unknown, ...(other ? [other] : [])].join(", ") || undefined,
+    };
+  };
+
   let defaults: ClinicalNoteDefaults = {};
   if (head) {
     // Revising: start from the current note's full content. Pick fields
     // explicitly — never pass the Prisma row (with author) to a client component.
-    const mods = asModalities(head.modalities);
     defaults = {
       painScoreBefore: head.painScoreBefore,
       painScoreAfter: head.painScoreAfter,
@@ -48,16 +59,13 @@ export default async function ClinicalNotePage({ params }: { params: Promise<{ i
       progressNotes: head.progressNotes,
       homeExercisePlanText: head.homeExercisePlanText,
       nextSessionPlanText: head.nextSessionPlanText,
-      modalitiesSelected: mods.selected,
-      modalitiesOther: mods.other,
+      ...splitMods(head.modalities),
       exercisesText: formatExercises(head.exercises),
     };
   } else if (previous) {
     // New note on a follow-up visit: carry over the treatment plan only.
-    const mods = asModalities(previous.modalities);
     defaults = {
-      modalitiesSelected: mods.selected,
-      modalitiesOther: mods.other,
+      ...splitMods(previous.modalities),
       exercisesText: formatExercises(previous.exercises),
       homeExercisePlanText: previous.homeExercisePlanText,
     };

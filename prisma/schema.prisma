@@ -98,7 +98,12 @@ model Patient {
   emergencyContactName   String?
   emergencyContactPhone  String?
   medicalHistorySummary  String?
-  knownAllergies         String?
+  presentComplaint       String?
+  assessment             String?
+  investigation          String?
+  diagnosis              String?
+  treatmentPlan          String?
+  modalities             String[]  @default([])
   referringDoctor        String?
   registrationDate       DateTime  @default(now())
   assignedPhysioId       String?

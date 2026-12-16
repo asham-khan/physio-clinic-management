@@ -55,7 +55,10 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
           {patient.fullName}{" "}
-          <span className="text-base font-normal text-zinc-500">{patient.patientNumber}</span>
+          <span className="text-base font-normal text-zinc-500">
+            {patient.patientNumber}
+            {patient.dob && ` · ${ageFrom(patient.dob)} yrs (DOB ${patient.dob.toLocaleDateString(undefined, { timeZone: "UTC" })})`}
+          </span>
         </h1>
         {canScheduleVisits && (
           <Link
@@ -89,9 +92,15 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           <ReadOnlyField label="Gender" value={patient.gender} />
           <ReadOnlyField label="Emergency contact" value={patient.emergencyContactName} />
           <ReadOnlyField label="Emergency phone" value={patient.emergencyContactPhone} />
+          <ReadOnlyField label="Present complaint" value={patient.presentComplaint} className="sm:col-span-2" />
+          <ReadOnlyField label="Medical history" value={patient.medicalHistorySummary} className="sm:col-span-2" />
+          <ReadOnlyField label="Assessment" value={patient.assessment} className="sm:col-span-2" />
+          <ReadOnlyField label="Investigation" value={patient.investigation} />
+          <ReadOnlyField label="Diagnosis" value={patient.diagnosis} />
+          <ReadOnlyField label="Treatment plan" value={patient.treatmentPlan} className="sm:col-span-2" />
           <ReadOnlyField
-            label="Medical history"
-            value={patient.medicalHistorySummary}
+            label="Modalities"
+            value={patient.modalities.length ? patient.modalities.join(", ") : null}
             className="sm:col-span-2"
           />
         </dl>
@@ -167,7 +176,18 @@ function ReadOnlyField({
   return (
     <div className={className}>
       <dt className="font-medium text-zinc-500">{label}</dt>
-      <dd className="text-zinc-900 dark:text-zinc-50">{value ?? "—"}</dd>
+      <dd className="whitespace-pre-wrap text-zinc-900 dark:text-zinc-50">{value ?? "—"}</dd>
     </div>
   );
+}
+
+/** Whole years between DOB and today. DOB is stored as a UTC date. */
+function ageFrom(dob: Date): number {
+  const now = new Date();
+  let age = now.getUTCFullYear() - dob.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < dob.getUTCMonth() ||
+    (now.getUTCMonth() === dob.getUTCMonth() && now.getUTCDate() < dob.getUTCDate());
+  if (beforeBirthday) age -= 1;
+  return age;
 }

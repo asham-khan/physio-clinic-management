@@ -3,18 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { hasPermission } from "@/lib/permissions";
 import type { ClinicalNote, Prisma, User, Visit, VisitStatus } from "@prisma/client";
 
-export const MODALITIES = [
-  "IFT",
-  "TENS",
-  "Ultrasound",
-  "Hot pack",
-  "Cold pack",
-  "SWD",
-  "Traction",
-  "Laser",
-  "Taping",
-  "Manual therapy",
-] as const;
+export { MODALITIES } from "@/lib/modalities";
 
 export type ModalitiesJson = { selected: string[]; other?: string };
 export type ExerciseJson = { name: string; sets?: number; reps?: number };
