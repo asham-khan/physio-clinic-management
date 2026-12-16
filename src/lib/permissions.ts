@@ -17,9 +17,12 @@ export const PERMISSIONS = {
   "clinicalNotes.view": ["OWNER", "ADMIN", "PHYSIO"],
   "clinicalNotes.create": ["OWNER", "ADMIN", "PHYSIO"],
 
-  "payments.view": ["OWNER", "ADMIN", "RECEPTIONIST"],
-  "payments.record": ["OWNER", "ADMIN", "RECEPTIONIST"],
-  "payments.discount.authorize": ["OWNER", "ADMIN"],
+  // Clinicians handle money at the end of each session (no front desk).
+  "payments.view": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO"],
+  "payments.record": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO"],
+  // Whoever entered an amount may fix it within the edit window (see
+  // src/lib/billing.ts); after that, only these roles can.
+  "payments.correctAny": ["OWNER", "ADMIN"],
 
   "staff.manage": ["OWNER", "ADMIN"],
   "staff.viewOwnAttendance": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO", "ASSISTANT"],

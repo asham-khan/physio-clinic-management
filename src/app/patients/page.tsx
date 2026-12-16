@@ -2,8 +2,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
+import { balanceStatus, getBalances } from "@/lib/billing";
 
 export default async function PatientsPage({
   searchParams,
@@ -34,6 +36,9 @@ export default async function PatientsPage({
     take: 100,
     include: { assignedPhysio: true },
   });
+
+  const canSeeMoney = hasPermission(user.role, "payments.view");
+  const balances = canSeeMoney ? await getBalances(patients.map((p) => p.id)) : new Map();
 
   return (
     <AppShell user={user}>
@@ -66,8 +71,9 @@ export default async function PatientsPage({
               <th className="px-4 py-2">Patient #</th>
               <th className="px-4 py-2">Name</th>
               <th className="px-4 py-2">Phone</th>
-              <th className="px-4 py-2">Assigned physio</th>
+              <th className="px-4 py-2">Clinician</th>
               <th className="px-4 py-2">Registered</th>
+              {canSeeMoney && <th className="px-4 py-2 text-right">Balance</th>}
             </tr>
           </thead>
           <tbody>
@@ -90,11 +96,16 @@ export default async function PatientsPage({
                 <td className="px-4 py-2">{patient.phone ?? "—"}</td>
                 <td className="px-4 py-2">{patient.assignedPhysio?.name ?? "—"}</td>
                 <td className="px-4 py-2">{patient.registrationDate.toLocaleDateString()}</td>
+                {canSeeMoney && (
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    <BalanceCell value={balances.get(patient.id)} />
+                  </td>
+                )}
               </tr>
             ))}
             {patients.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={canSeeMoney ? 6 : 5} className="px-4 py-8 text-center text-zinc-500">
                   No patients found.
                 </td>
               </tr>
@@ -103,5 +114,15 @@ export default async function PatientsPage({
         </table>
       </div>
     </AppShell>
+  );
+}
+
+function BalanceCell({ value }: { value?: Prisma.Decimal }) {
+  if (!value || value.isZero()) return <span className="text-zinc-400">—</span>;
+  const st = balanceStatus(value);
+  return (
+    <span className={st.tone === "due" ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"}>
+      {st.label.replace("Balance due ", "Due ").replace("Advance left ", "Advance ")}
+    </span>
   );
 }

@@ -6,7 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { ClinicalNoteView } from "@/components/clinical-note-view";
 import { VisitActions } from "@/components/visit-actions";
-import { canViewNotesForVisit, getNoteHistory, noteWriteBlocker } from "@/lib/clinical-notes";
+import { canViewNotesForVisit, getNoteHistory, noteWriteBlocker, NOTE_ALLOWED_STATUSES } from "@/lib/clinical-notes";
+import { SessionBillingForm } from "@/components/billing-forms";
+import { saveSessionBillingAction } from "@/app/billing/actions";
+import { balanceStatus, editBlocker, formatINR, getPatientBalance, methodLabel, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function VisitDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -27,6 +30,25 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
   const ownsOrNotPhysio = user.role !== "PHYSIO" || visit.physioId === user.id;
   const canCheckInOut = hasPermission(user.role, "visits.checkInOut") && ownsOrNotPhysio;
   const canManage = hasPermission(user.role, "visits.manage") && ownsOrNotPhysio;
+
+  // Money for this session
+  const canSeeMoney = hasPermission(user.role, "payments.view");
+  const [charge, payments, balance] = canSeeMoney
+    ? await Promise.all([
+        prisma.visitCharge.findFirst({ where: { visitId: visit.id, deletedAt: null }, include: { createdBy: true } }),
+        prisma.payment.findMany({
+          where: { visitId: visit.id, deletedAt: null },
+          orderBy: { createdAt: "asc" },
+          include: { createdBy: true },
+        }),
+        getPatientBalance(visit.patientId),
+      ])
+    : [null, [], null];
+  const canRecordMoney =
+    hasPermission(user.role, "payments.record") &&
+    ownsOrNotPhysio &&
+    NOTE_ALLOWED_STATUSES.includes(visit.status);
+  const status = balance ? balanceStatus(balance.balance) : null;
 
   return (
     <AppShell user={user}>
@@ -100,6 +122,94 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
           )}
         </section>
       )}
+      {canSeeMoney && (
+        <section id="payment" className="mt-8">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Payment</h2>
+            {status && (
+              <Link href={`/patients/${visit.patientId}#payments`} className={`text-sm font-medium ${TONE[status.tone]}`}>
+                Patient overall: {status.label}
+              </Link>
+            )}
+          </div>
+
+          {(charge || payments.length > 0) && (
+            <ul className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+              {charge && (
+                <MoneyRow
+                  label="Session charge"
+                  amount={formatINR(charge.amount)}
+                  by={charge.createdBy.name}
+                  editHref={editBlocker(user, charge) ? null : `/billing/charge/${charge.id}?from=visit`}
+                />
+              )}
+              {payments.map((p) => (
+                <MoneyRow
+                  key={p.id}
+                  label={`Paid · ${methodLabel(p.method)}`}
+                  amount={`− ${formatINR(p.amount)}`}
+                  by={p.createdBy.name}
+                  editHref={editBlocker(user, p) ? null : `/billing/payment/${p.id}?from=visit`}
+                />
+              ))}
+            </ul>
+          )}
+
+          {canRecordMoney && balance ? (
+            <div className="mt-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+              <SessionBillingForm
+                action={saveSessionBillingAction.bind(null, visit.id)}
+                methods={PAYMENT_METHODS}
+                priorBalance={balance.balance.toNumber()}
+                hasCharge={!!charge}
+              />
+            </div>
+          ) : (
+            !charge &&
+            payments.length === 0 && (
+              <p className="mt-2 text-sm text-zinc-500">
+                {visit.status === "SCHEDULED"
+                  ? "The charge can be entered once the visit has started."
+                  : "No charge recorded for this session."}
+              </p>
+            )
+          )}
+        </section>
+      )}
     </AppShell>
+  );
+}
+
+const TONE = {
+  due: "text-amber-700 dark:text-amber-400",
+  advance: "text-green-700 dark:text-green-400",
+  settled: "text-zinc-600 dark:text-zinc-400",
+} as const;
+
+function MoneyRow({
+  label,
+  amount,
+  by,
+  editHref,
+}: {
+  label: string;
+  amount: string;
+  by: string;
+  editHref: string | null;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
+      <span>
+        {label} <span className="text-zinc-500">· {by}</span>
+      </span>
+      <span className="flex items-center gap-3">
+        <span className="font-medium tabular-nums">{amount}</span>
+        {editHref && (
+          <Link href={editHref} className="text-zinc-500 underline">
+            Edit
+          </Link>
+        )}
+      </span>
+    </li>
   );
 }

@@ -26,15 +26,7 @@ enum VisitStatus {
 
 enum PaymentMethod {
   CASH
-  UPI
-  CARD
-  OTHER
-}
-
-enum PaymentType {
-  FULL
-  PARTIAL
-  ADVANCE
+  BANK_TRANSFER
 }
 
 enum LeaveStatus {
@@ -67,7 +59,6 @@ model User {
   leaveRequests       LeaveRequest[]   @relation("LeaveRequester")
   leaveApprovals      LeaveRequest[]   @relation("LeaveApprover")
   auditEntries        AuditLog[]       @relation("AuditActor")
-  discountsAuthorized Payment[]        @relation("DiscountAuthorizer")
 
   createdPatients  Patient[]      @relation("PatientCreatedBy")
   createdVisits    Visit[]        @relation("VisitCreatedBy")
@@ -115,7 +106,9 @@ model Patient {
   createdAt              DateTime  @default(now())
   deletedAt              DateTime?
 
-  visits Visit[]
+  visits   Visit[]
+  charges  VisitCharge[]
+  payments Payment[]
 
   @@index([isTestRecord])
 }
@@ -174,34 +167,41 @@ model ClinicalNote {
   @@index([patientId])
 }
 
+// What one session cost. Prices vary per patient and session, so each visit
+// gets its own amount; at most one live charge per visit.
+// Balance = sum(live charges) - sum(live payments); negative = advance left.
 model VisitCharge {
-  id          String   @id @default(cuid())
-  visitId     String
-  visit       Visit    @relation(fields: [visitId], references: [id])
-  description String
-  amount      Decimal  @db.Decimal(10, 2)
+  id          String    @id @default(cuid())
+  visitId     String    @unique
+  visit       Visit     @relation(fields: [visitId], references: [id])
+  patientId   String
+  patient     Patient   @relation(fields: [patientId], references: [id])
+  amount      Decimal   @db.Decimal(10, 2)
   createdById String
-  createdBy   User     @relation("ChargeCreatedBy", fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
+  createdBy   User      @relation("ChargeCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
 
-  @@index([visitId])
+  @@index([patientId])
 }
 
+// Money received. Linked to a visit when paid at a session; visitId is null
+// for an advance paid on its own.
 model Payment {
-  id                   String        @id @default(cuid())
-  visitId              String
-  visit                Visit         @relation(fields: [visitId], references: [id])
-  patientId            String
-  amount               Decimal       @db.Decimal(10, 2)
-  method               PaymentMethod
-  paymentType          PaymentType
-  discountAmount       Decimal       @default(0) @db.Decimal(10, 2)
-  discountAuthorizedById String?
-  discountAuthorizedBy  User?        @relation("DiscountAuthorizer", fields: [discountAuthorizedById], references: [id])
-  notes                String?
-  createdById          String
-  createdBy            User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
-  createdAt            DateTime      @default(now())
+  id          String        @id @default(cuid())
+  visitId     String?
+  visit       Visit?        @relation(fields: [visitId], references: [id])
+  patientId   String
+  patient     Patient       @relation(fields: [patientId], references: [id])
+  amount      Decimal       @db.Decimal(10, 2)
+  method      PaymentMethod
+  notes       String?
+  createdById String
+  createdBy   User          @relation("PaymentCreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  deletedAt   DateTime?
 
   @@index([visitId])
   @@index([patientId])

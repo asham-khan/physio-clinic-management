@@ -9,6 +9,9 @@ import { PatientForm } from "@/components/patient-form";
 import { updatePatientAction, updatePatientClinicalFieldsAction } from "../actions";
 import { ClinicalFieldsForm } from "@/components/clinical-fields-form";
 import { modalitiesLabel } from "@/lib/clinical-notes";
+import { RecordPaymentForm } from "@/components/billing-forms";
+import { recordPaymentAction } from "@/app/billing/actions";
+import { balanceStatus, editBlocker, formatINR, getPatientBalance, getPatientLedger, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -48,6 +51,12 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     : [];
   const noteByVisit = new Map(headNotes.map((n) => [n.visitId, n]));
   const timeline = visits.filter((v) => noteByVisit.has(v.id));
+
+  const canSeeMoney = hasPermission(user.role, "payments.view");
+  const [balance, ledger] = canSeeMoney
+    ? await Promise.all([getPatientBalance(patient.id), getPatientLedger(patient.id)])
+    : [null, []];
+  const moneyStatus = balance ? balanceStatus(balance.balance) : null;
 
   return (
     <AppShell user={user}>
@@ -174,6 +183,90 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           </div>
         </div>
       )}
+      {canSeeMoney && balance && moneyStatus && (
+        <section id="payments" className="mt-8 scroll-mt-6">
+          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Payments</h2>
+          <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className={`rounded-lg border p-4 sm:col-span-1 ${MONEY_TONE[moneyStatus.tone]}`}>
+              <p className="text-xs font-medium uppercase tracking-wide opacity-80">Now</p>
+              <p className="mt-1 text-lg font-semibold">{moneyStatus.label}</p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Total charged</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{formatINR(balance.charged)}</p>
+            </div>
+            <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Total paid</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{formatINR(balance.paid)}</p>
+            </div>
+          </div>
+
+          {hasPermission(user.role, "payments.record") && (
+            <details className="mt-4 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+              <summary className="cursor-pointer text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                Record an advance or payment
+              </summary>
+              <div className="mt-4">
+                <RecordPaymentForm
+                  action={recordPaymentAction.bind(null, patient.id)}
+                  methods={PAYMENT_METHODS}
+                  balance={balance.balance.toNumber()}
+                />
+              </div>
+            </details>
+          )}
+
+          {ledger.length > 0 ? (
+            <div className="mt-4 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full text-sm">
+                <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
+                  <tr>
+                    <th className="px-4 py-2">Date</th>
+                    <th className="px-4 py-2">Details</th>
+                    <th className="px-4 py-2 text-right">Charged</th>
+                    <th className="px-4 py-2 text-right">Paid</th>
+                    <th className="px-4 py-2 text-right">Balance</th>
+                    <th className="px-4 py-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...ledger].reverse().map((row) => {
+                    const st = balanceStatus(row.runningBalance);
+                    return (
+                      <tr key={`${row.kind}-${row.id}`} className="border-t border-zinc-200 dark:border-zinc-800">
+                        <td className="whitespace-nowrap px-4 py-2 text-zinc-500">
+                          {row.date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                        </td>
+                        <td className="px-4 py-2">
+                          {row.description} <span className="text-zinc-500">· {row.enteredBy}</span>
+                        </td>
+                        <td className="px-4 py-2 text-right tabular-nums">
+                          {row.kind === "charge" ? formatINR(row.amount) : ""}
+                        </td>
+                        <td className="px-4 py-2 text-right tabular-nums">
+                          {row.kind === "payment" ? formatINR(row.amount.abs()) : ""}
+                        </td>
+                        <td className={`whitespace-nowrap px-4 py-2 text-right text-xs ${LEDGER_TONE[st.tone]}`}>
+                          {st.tone === "due" ? `${formatINR(row.runningBalance)} due` : st.tone === "advance" ? `${formatINR(row.runningBalance.abs())} advance` : "Settled"}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          {!editBlocker(user, row) && (
+                            <Link href={`/billing/${row.kind}/${row.id}`} className="text-zinc-500 underline">
+                              Edit
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-zinc-500">No charges or payments yet.</p>
+          )}
+        </section>
+      )}
     </AppShell>
   );
 }
@@ -205,3 +298,15 @@ function ageFrom(dob: Date): number {
   if (beforeBirthday) age -= 1;
   return age;
 }
+
+const MONEY_TONE = {
+  due: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
+  advance: "border-green-300 bg-green-50 text-green-900 dark:border-green-800 dark:bg-green-950 dark:text-green-100",
+  settled: "border-zinc-200 text-zinc-900 dark:border-zinc-800 dark:text-zinc-100",
+} as const;
+
+const LEDGER_TONE = {
+  due: "text-amber-700 dark:text-amber-400",
+  advance: "text-green-700 dark:text-green-400",
+  settled: "text-zinc-500",
+} as const;
