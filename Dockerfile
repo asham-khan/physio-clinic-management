@@ -15,6 +15,8 @@ RUN npm ci
 #   docker compose run --rm -e SEED_OWNER_PASSWORD=... -e SEED_ADMIN_PASSWORD=... tools npx prisma db seed
 FROM base AS tools
 WORKDIR /app
+# Prisma is pinned on purpose; don't show its "update available" banner.
+ENV PRISMA_HIDE_UPDATE_MESSAGE=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json package-lock.json ./
 COPY prisma ./prisma

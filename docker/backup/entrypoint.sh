@@ -3,7 +3,13 @@
 # backup.sh needs and load them in the cron job.
 set -eu
 umask 077
-: > /etc/backup.env
+# cron jobs get no PATH/HOME either: without them pg_dump warns and rclone
+# can't find its config, so the off-site copy fails.
+{
+  echo "export PATH='/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'"
+  echo "export HOME='/root'"
+  echo "export RCLONE_CONFIG='/root/.config/rclone/rclone.conf'"
+} > /etc/backup.env
 for v in POSTGRES_USER POSTGRES_PASSWORD POSTGRES_DB PGHOST BACKUP_AGE_RECIPIENT RCLONE_REMOTE LOCAL_KEEP TZ; do
   eval "val=\${$v:-}"
   [ -n "$val" ] && printf "export %s='%s'\n" "$v" "$(printf %s "$val" | sed "s/'/'\\\\''/g")" >> /etc/backup.env
