@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { CLINIC_NAME } from "@/lib/clinic";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -12,10 +13,10 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: "Physiotherapy Clinic",
-  description: "Clinic management system for Physiotherapy",
-};
+// Read at request time so the clinic name comes from .env, not the build.
+export function generateMetadata(): Metadata {
+  return { title: CLINIC_NAME, description: `Clinic management system for ${CLINIC_NAME}` };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

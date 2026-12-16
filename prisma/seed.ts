@@ -26,18 +26,13 @@ async function main() {
   }
 
   // Real names/usernames come from env so no personal details live in the repo.
-  await upsertUser(
-    process.env.SEED_OWNER_USERNAME || "owner",
-    process.env.SEED_OWNER_NAME || "Clinic Owner",
-    "OWNER",
-    ownerPassword
-  );
-  await upsertUser(
-    process.env.SEED_ADMIN_USERNAME || "admin",
-    process.env.SEED_ADMIN_NAME || "Administrator",
-    "ADMIN",
-    adminPassword
-  );
+  const ownerUsername = process.env.SEED_OWNER_USERNAME?.trim();
+  const adminUsername = process.env.SEED_ADMIN_USERNAME?.trim();
+  if (!ownerUsername || !adminUsername) {
+    throw new Error("Set SEED_OWNER_USERNAME and SEED_ADMIN_USERNAME in .env before seeding.");
+  }
+  await upsertUser(ownerUsername, process.env.SEED_OWNER_NAME?.trim() || "Clinic Owner", "OWNER", ownerPassword);
+  await upsertUser(adminUsername, process.env.SEED_ADMIN_NAME?.trim() || "Administrator", "ADMIN", adminPassword);
 }
 
 main()

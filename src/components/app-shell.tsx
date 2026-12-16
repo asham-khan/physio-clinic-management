@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { User } from "@prisma/client";
 import { hasPermission } from "@/lib/permissions";
 import { logoutAction } from "@/app/actions/logout";
+import { CLINIC_NAME } from "@/lib/clinic";
 
 // Header and page content share one centred column so every screen lines up.
 const COLUMN = "mx-auto w-full max-w-4xl px-4 sm:px-6";
@@ -19,7 +20,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
       <header className="border-b border-zinc-200 dark:border-zinc-800">
         <div className={`${COLUMN} flex flex-wrap items-center justify-between gap-3 py-3`}>
           <nav className="flex flex-wrap items-center gap-4">
-            <span className="font-semibold text-zinc-900 dark:text-zinc-50">Clinic</span>
+            <span className="font-semibold text-zinc-900 dark:text-zinc-50">{CLINIC_NAME}</span>
             {navItems.map((item) => (
               <Link
                 key={item.href}
