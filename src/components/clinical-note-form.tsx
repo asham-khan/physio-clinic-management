@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { SubmissionKeyInput } from "@/components/submission-key-input";
 
 type Action = (
   prevState: { error?: string } | undefined,
@@ -30,17 +31,20 @@ export function ClinicalNoteForm({
   modalityOptions,
   defaults,
   isRevision,
+  submissionKey,
 }: {
   action: Action;
   modalityOptions: readonly string[];
   defaults: ClinicalNoteDefaults;
   isRevision: boolean;
+  submissionKey: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const selected = new Set(defaults.modalitiesSelected ?? []);
 
   return (
     <form action={formAction} className="space-y-5">
+      <SubmissionKeyInput value={submissionKey} />
       <div className="grid grid-cols-2 gap-4">
         <PainField name="painScoreBefore" label="Pain before (0–10)" value={defaults.painScoreBefore} />
         <PainField name="painScoreAfter" label="Pain after (0–10)" value={defaults.painScoreAfter} />

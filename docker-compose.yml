@@ -19,6 +19,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET}
       NODE_ENV: production
       CLINIC_NAME: ${CLINIC_NAME:-}
+      CLINIC_SHORT_NAME: ${CLINIC_SHORT_NAME:-}
       # "Today"/"this month" in reports follow this timezone.
       TZ: ${CLINIC_TZ:-Asia/Karachi}
     depends_on:

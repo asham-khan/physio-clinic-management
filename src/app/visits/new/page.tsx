@@ -4,6 +4,7 @@ import { hasPermission, CLINICIAN_ROLES, isClinician } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { ScheduleVisitForm } from "@/components/schedule-visit-form";
+import { newSubmissionKey } from "@/lib/submission";
 
 export default async function NewVisitPage({
   searchParams,
@@ -29,6 +30,7 @@ export default async function NewVisitPage({
         physios={physios}
         defaultPatientId={patientId}
         defaultPhysioId={isClinician(user.role) ? user.id : undefined}
+        submissionKey={newSubmissionKey()}
       />
     </AppShell>
   );

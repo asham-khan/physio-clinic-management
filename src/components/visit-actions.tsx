@@ -59,14 +59,14 @@ export function VisitActions({
   if (buttons.length === 0) return hideWhenEmpty ? null : <span className="text-zinc-400">—</span>;
 
   return (
-    <div className="flex gap-2">
+    <div className="flex flex-wrap gap-2">
       {buttons.map((b) => (
         <button
           key={b.label}
           type="button"
           disabled={pending}
           onClick={b.action}
-          className="text-sm font-medium text-zinc-600 underline hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-50"
+          className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
         >
           {b.label}
         </button>

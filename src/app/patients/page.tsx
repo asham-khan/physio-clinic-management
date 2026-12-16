@@ -64,7 +64,38 @@ export default async function PatientsPage({
         />
       </form>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+      {/* Phones: compact cards with the balance visible. */}
+      <ul className="mt-4 divide-y divide-zinc-200 rounded-lg border border-zinc-200 sm:hidden dark:divide-zinc-800 dark:border-zinc-800">
+        {patients.map((patient) => (
+          <li key={patient.id}>
+            <Link href={`/patients/${patient.id}`} className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="min-w-0">
+                <span className="block truncate font-medium text-zinc-900 dark:text-zinc-50">
+                  {patient.fullName}
+                  {patient.isTestRecord && (
+                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-900 dark:text-amber-200">
+                      TEST
+                    </span>
+                  )}
+                </span>
+                <span className="block truncate text-sm text-zinc-500">
+                  {patient.patientNumber}
+                  {patient.phone && ` · ${patient.phone}`}
+                  {patient.assignedPhysio && ` · ${patient.assignedPhysio.name}`}
+                </span>
+              </span>
+              {canSeeMoney && (
+                <span className="shrink-0 text-sm">
+                  <BalanceCell value={balances.get(patient.id)} />
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+        {patients.length === 0 && <li className="px-4 py-8 text-center text-sm text-zinc-500">No patients found.</li>}
+      </ul>
+
+      <div className="mt-4 hidden overflow-x-auto rounded-lg border border-zinc-200 sm:block dark:border-zinc-800">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
             <tr>

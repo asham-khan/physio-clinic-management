@@ -11,6 +11,8 @@ import { ClinicalFieldsForm } from "@/components/clinical-fields-form";
 import { modalitiesLabel } from "@/lib/clinical-notes";
 import { RecordPaymentForm } from "@/components/billing-forms";
 import { recordPaymentAction } from "@/app/billing/actions";
+import { newSubmissionKey } from "@/lib/submission";
+import { SubmissionKeyInput } from "@/components/submission-key-input";
 import { balanceStatus, editBlocker, formatMoney, getPatientBalance, getPatientLedger, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -58,23 +60,56 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     : [null, []];
   const moneyStatus = balance ? balanceStatus(balance.balance) : null;
 
+  const assignedName = patient.assignedPhysioId
+    ? ((await prisma.user.findUnique({ where: { id: patient.assignedPhysioId }, select: { name: true } }))?.name ?? null)
+    : null;
+  // New patients with nothing clinical recorded yet open straight into the form.
+  const hasClinicalInfo = Boolean(
+    patient.presentComplaint ||
+      patient.diagnosis ||
+      patient.assessment ||
+      patient.investigation ||
+      patient.medicalHistorySummary ||
+      patient.exercises ||
+      patient.suggestions ||
+      patient.modalities.length
+  );
+
   return (
     <AppShell user={user}>
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">
-          {patient.fullName}{" "}
-          <span className="text-base font-normal text-zinc-500">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">{patient.fullName}</h1>
+          <p className="mt-0.5 text-sm text-zinc-500">
             {patient.patientNumber}
             {patient.dob && ` · ${ageFrom(patient.dob)} yrs (DOB ${patient.dob.toLocaleDateString(undefined, { timeZone: "UTC" })})`}
-          </span>
-        </h1>
+            {patient.gender && ` · ${patient.gender}`}
+            {patient.phone && (
+              <>
+                {" · "}
+                <a href={`tel:${patient.phone}`} className="underline">
+                  {patient.phone}
+                </a>
+              </>
+            )}
+          </p>
+          {moneyStatus && moneyStatus.tone !== "settled" && (
+            <a
+              href="#payments"
+              className={`mt-2 inline-block rounded-full border px-2.5 py-0.5 text-xs font-medium ${MONEY_TONE[moneyStatus.tone]}`}
+            >
+              {moneyStatus.label}
+            </a>
+          )}
+        </div>
         {canScheduleVisits && (
           <div className="flex flex-wrap items-center gap-2">
             {hasPermission(user.role, "visits.checkInOut") && (
               <form action={startVisitNowAction.bind(null, patient.id)}>
+                <SubmissionKeyInput value={newSubmissionKey()} />
                 <button
                   type="submit"
-                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+                  className="rounded-md bg-zinc-900 px-3 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
                 >
                   Start visit now
                 </button>
@@ -82,7 +117,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             )}
             <Link
               href={`/visits/new?patientId=${patient.id}`}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
             >
               Book for later
             </Link>
@@ -90,43 +125,51 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         )}
       </div>
 
-      {canEditFull && (
-        <PatientForm
-          action={updatePatientAction.bind(null, patient.id)}
-          patient={patient}
-          physios={physios}
-          submitLabel="Save changes"
-        />
-      )}
-
-      {!canEditFull && canEditClinical && (
-        <ClinicalFieldsForm
-          action={updatePatientClinicalFieldsAction.bind(null, patient.id)}
-          patient={patient}
-        />
-      )}
-
-      {!canEditFull && !canEditClinical && (
-        <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <ReadOnlyField label="Phone" value={patient.phone} />
-          <ReadOnlyField label="Gender" value={patient.gender} />
-          <ReadOnlyField label="Emergency contact" value={patient.emergencyContactName} />
-          <ReadOnlyField label="Emergency phone" value={patient.emergencyContactPhone} />
-          <ReadOnlyField label="Present complaint" value={patient.presentComplaint} className="sm:col-span-2" />
-          <ReadOnlyField label="Medical history" value={patient.medicalHistorySummary} className="sm:col-span-2" />
-          <ReadOnlyField label="Assessment" value={patient.assessment} className="sm:col-span-2" />
-          <ReadOnlyField label="Investigation" value={patient.investigation} />
-          <ReadOnlyField label="Diagnosis" value={patient.diagnosis} />
+      {/* Read-only summary first; empty fields are hidden to keep it short on phones. */}
+      <dl className="mt-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <ReadOnlyField label="Present complaint" value={patient.presentComplaint} className="sm:col-span-2" always />
+        <ReadOnlyField label="Diagnosis" value={patient.diagnosis} always />
+        <ReadOnlyField label="Investigation" value={patient.investigation} />
+        <ReadOnlyField label="Assessment" value={patient.assessment} className="sm:col-span-2" />
+        <ReadOnlyField label="Medical history" value={patient.medicalHistorySummary} className="sm:col-span-2" />
+        {(patient.modalities.length > 0 || patient.exercises) && (
           <div className="space-y-3 border-l-2 border-zinc-200 pl-4 dark:border-zinc-700 sm:col-span-2">
             <p className="font-semibold text-zinc-900 dark:text-zinc-50">Treatment plan</p>
-            <ReadOnlyField
-              label="Modalities"
-              value={patient.modalities.length ? patient.modalities.join(", ") : null}
-            />
+            <ReadOnlyField label="Modalities" value={patient.modalities.length ? patient.modalities.join(", ") : null} />
             <ReadOnlyField label="Exercises" value={patient.exercises} />
           </div>
-          <ReadOnlyField label="Suggestions (things to avoid)" value={patient.suggestions} className="sm:col-span-2" />
-        </dl>
+        )}
+        <ReadOnlyField label="Suggestions (things to avoid)" value={patient.suggestions} className="sm:col-span-2" />
+        <ReadOnlyField label="Assigned clinician" value={assignedName} />
+        <ReadOnlyField label="Referring doctor" value={patient.referringDoctor} />
+        <ReadOnlyField label="Emergency contact" value={[patient.emergencyContactName, patient.emergencyContactPhone].filter(Boolean).join(" · ") || null} />
+        <ReadOnlyField label="Address" value={patient.address} />
+      </dl>
+
+      {(canEditFull || canEditClinical) && (
+        <details
+          className="mt-5 rounded-lg border border-zinc-200 dark:border-zinc-800"
+          open={!hasClinicalInfo}
+        >
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+            Edit details
+          </summary>
+          <div className="border-t border-zinc-200 px-4 pb-4 dark:border-zinc-800">
+            {canEditFull ? (
+              <PatientForm
+                action={updatePatientAction.bind(null, patient.id)}
+                patient={patient}
+                physios={physios}
+                submitLabel="Save changes"
+              />
+            ) : (
+              <ClinicalFieldsForm
+                action={updatePatientClinicalFieldsAction.bind(null, patient.id)}
+                patient={patient}
+              />
+            )}
+          </div>
+        </details>
       )}
 
       {visits.length > 0 && (
@@ -151,7 +194,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       {timeline.length > 0 && (
         <div className="mt-8">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Treatment timeline</h2>
-          <div className="mt-2 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <div className="mt-2 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
             <table className="w-full text-sm">
               <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
                 <tr>
@@ -211,6 +254,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
                   action={recordPaymentAction.bind(null, patient.id)}
                   methods={PAYMENT_METHODS}
                   balance={balance.balance.toNumber()}
+                  submissionKey={newSubmissionKey()}
                 />
               </div>
             </details>
@@ -275,11 +319,15 @@ function ReadOnlyField({
   label,
   value,
   className,
+  always = false,
 }: {
   label: string;
   value: string | null;
   className?: string;
+  /** Show "—" when empty instead of hiding the field. */
+  always?: boolean;
 }) {
+  if (!value && !always) return null;
   return (
     <div className={className}>
       <dt className="font-medium text-zinc-500">{label}</dt>

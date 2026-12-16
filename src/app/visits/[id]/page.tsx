@@ -9,6 +9,7 @@ import { VisitActions } from "@/components/visit-actions";
 import { canViewNotesForVisit, getNoteHistory, noteWriteBlocker, NOTE_ALLOWED_STATUSES } from "@/lib/clinical-notes";
 import { SessionBillingForm } from "@/components/billing-forms";
 import { saveSessionBillingAction } from "@/app/billing/actions";
+import { newSubmissionKey } from "@/lib/submission";
 import { balanceStatus, editBlocker, formatMoney, getPatientBalance, methodLabel, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function VisitDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -162,6 +163,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
                 methods={PAYMENT_METHODS}
                 priorBalance={balance.balance.toNumber()}
                 hasCharge={!!charge}
+                submissionKey={newSubmissionKey()}
               />
             </div>
           ) : (

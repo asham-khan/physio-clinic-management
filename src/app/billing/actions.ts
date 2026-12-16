@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { editBlocker, needsReason, parseAmount, PAYMENT_METHODS } from "@/lib/billing";
 import { NOTE_ALLOWED_STATUSES } from "@/lib/clinical-notes";
+import { runOnce } from "@/lib/submission";
 
 type State = { error?: string } | undefined;
 
@@ -66,7 +67,8 @@ export async function saveSessionBillingAction(visitId: string, _prev: State, fo
     return { error: "This session already has a charge. Use Edit next to it to change it." };
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const ids: { chargeId?: string; paymentId?: string } = {};
+  const once = await runOnce(formData, user.id, async (tx) => {
     let chargeId: string | undefined;
     if (charge) {
       // One charge row per visit: bring back a removed one rather than insert.
@@ -87,8 +89,11 @@ export async function saveSessionBillingAction(visitId: string, _prev: State, fo
       });
       paymentId = row.id;
     }
-    return { chargeId, paymentId };
+    ids.chargeId = chargeId;
+    ids.paymentId = paymentId;
+    return `/visits/${visitId}`;
   });
+  const result = once.replay ? {} : ids;
 
   if (result.chargeId) {
     await logAudit(user.id, "visitCharge", result.chargeId, "CREATE", { visitId, amount: charge!.toString() });
@@ -100,7 +105,7 @@ export async function saveSessionBillingAction(visitId: string, _prev: State, fo
       method,
     });
   }
-  redirect(`/visits/${visitId}`);
+  redirect(once.path);
 }
 
 /** A payment not tied to a session: an advance, or paying off a balance. */
@@ -115,11 +120,18 @@ export async function recordPaymentAction(patientId: string, _prev: State, formD
   if (!method) return { error: "Choose Cash or Bank transfer." };
   const notes = text(formData.get("notes"));
 
-  const payment = await prisma.payment.create({
-    data: { patientId, amount, method, notes, createdById: user.id },
+  let paymentId: string | undefined;
+  const once = await runOnce(formData, user.id, async (tx) => {
+    const payment = await tx.payment.create({
+      data: { patientId, amount, method, notes, createdById: user.id },
+    });
+    paymentId = payment.id;
+    return `/patients/${patientId}#payments`;
   });
-  await logAudit(user.id, "payment", payment.id, "CREATE", { amount: amount.toString(), method, notes });
-  redirect(`/patients/${patientId}#payments`);
+  if (!once.replay && paymentId) {
+    await logAudit(user.id, "payment", paymentId, "CREATE", { amount: amount.toString(), method, notes });
+  }
+  redirect(once.path);
 }
 
 /** Change a session charge's amount (rules in editBlocker). */

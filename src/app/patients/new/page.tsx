@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { PatientForm } from "@/components/patient-form";
 import { createPatientAction } from "../actions";
+import { newSubmissionKey } from "@/lib/submission";
 
 export default async function NewPatientPage() {
   const user = await getCurrentUser();
@@ -24,6 +25,7 @@ export default async function NewPatientPage() {
         physios={physios}
         submitLabel="Register patient"
         defaultClinicianId={isClinician(user.role) ? user.id : undefined}
+        submissionKey={newSubmissionKey()}
       />
     </AppShell>
   );

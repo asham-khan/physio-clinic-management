@@ -106,14 +106,56 @@ export default async function VisitsPage({
         )}
       </form>
 
-      <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
+      {/* Phones: one card per visit so every button stays visible. */}
+      <ul className="mt-4 space-y-3 sm:hidden">
+        {visits.map((visit) => {
+          const mine = user.role !== "PHYSIO" || visit.physioId === user.id;
+          return (
+            <li key={visit.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Link href={`/visits/${visit.id}`} className="block font-medium text-zinc-900 dark:text-zinc-50">
+                    {visit.patient.fullName}
+                  </Link>
+                  <p className="text-sm text-zinc-500">
+                    {visit.scheduledAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Visit #
+                    {visit.visitNumber} · {visit.physio?.name ?? "No clinician"}
+                  </p>
+                </div>
+                <StatusBadge status={visit.status} />
+              </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                {canSeeNotes ? (
+                  <NoteIndicator visitId={visit.id} status={visit.status} hasNote={notedVisitIds.has(visit.id)} />
+                ) : (
+                  <span />
+                )}
+                <VisitActions
+                  visitId={visit.id}
+                  status={visit.status}
+                  canCheckInOut={canCheckInOut && mine}
+                  canManage={canManage && mine}
+                  hideWhenEmpty
+                />
+              </div>
+            </li>
+          );
+        })}
+        {visits.length === 0 && (
+          <li className="rounded-lg border border-zinc-200 px-4 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800">
+            No visits scheduled for this date.
+          </li>
+        )}
+      </ul>
+
+      <div className="mt-4 hidden overflow-x-auto rounded-lg border border-zinc-200 sm:block dark:border-zinc-800">
         <table className="w-full text-sm">
           <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
             <tr>
               <th className="px-4 py-2">Time</th>
               <th className="px-4 py-2">Patient</th>
               <th className="px-4 py-2">Visit #</th>
-              <th className="px-4 py-2">Physio</th>
+              <th className="px-4 py-2">Clinician</th>
               <th className="px-4 py-2">Status</th>
               {canSeeNotes && <th className="px-4 py-2">Note</th>}
               <th className="px-4 py-2">Actions</th>
@@ -180,8 +222,8 @@ const STATUS_STYLES: Record<string, string> = {
 
 function StatusBadge({ status }: { status: string }) {
   return (
-    <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status] ?? ""}`}>
-      {status.replace("_", " ")}
+    <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${STATUS_STYLES[status] ?? ""}`}>
+      {status.replaceAll("_", " ")}
     </span>
   );
 }

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { Patient, User } from "@prisma/client";
 import { createVisitAction } from "@/app/visits/actions";
+import { SubmissionKeyInput } from "@/components/submission-key-input";
 
 function defaultDateTimeLocal(): string {
   const now = new Date();
@@ -15,16 +16,19 @@ export function ScheduleVisitForm({
   physios,
   defaultPatientId,
   defaultPhysioId,
+  submissionKey,
 }: {
   patients: Patient[];
   physios: User[];
   defaultPatientId?: string;
   defaultPhysioId?: string;
+  submissionKey: string;
 }) {
   const [state, formAction, pending] = useActionState(createVisitAction, {});
 
   return (
     <form action={formAction} className="mt-4 grid max-w-md grid-cols-1 gap-4">
+      <SubmissionKeyInput value={submissionKey} />
       <div className="space-y-1">
         <label htmlFor="patientId" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           Patient

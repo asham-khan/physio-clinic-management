@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { SubmissionKeyInput } from "@/components/submission-key-input";
 
 type Action = (prev: { error?: string } | undefined, formData: FormData) => Promise<{ error?: string } | undefined>;
 type Method = { value: string; label: string };
@@ -104,11 +105,13 @@ export function SessionBillingForm({
   methods,
   priorBalance,
   hasCharge,
+  submissionKey,
 }: {
   action: Action;
   methods: Method[];
   priorBalance: number;
   hasCharge: boolean;
+  submissionKey: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
   const [charge, setCharge] = useState("");
@@ -118,6 +121,7 @@ export function SessionBillingForm({
 
   return (
     <form action={formAction} className="space-y-4">
+      <SubmissionKeyInput value={submissionKey} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {!hasCharge && (
           <AmountInput id="charge" name="charge" label="Session charge" value={charge} onChange={setCharge} />
@@ -150,13 +154,24 @@ export function SessionBillingForm({
 }
 
 /** Patient page: record an advance or a payment towards the balance. */
-export function RecordPaymentForm({ action, methods, balance }: { action: Action; methods: Method[]; balance: number }) {
+export function RecordPaymentForm({
+  action,
+  methods,
+  balance,
+  submissionKey,
+}: {
+  action: Action;
+  methods: Method[];
+  balance: number;
+  submissionKey: string;
+}) {
   const [state, formAction, pending] = useActionState(action, {});
   const [amount, setAmount] = useState("");
   const after = describe(balance - toNumber(amount));
 
   return (
     <form action={formAction} className="space-y-4">
+      <SubmissionKeyInput value={submissionKey} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <AmountInput id="amount" name="amount" label="Amount received" value={amount} onChange={setAmount} required />
         <div className="space-y-1">

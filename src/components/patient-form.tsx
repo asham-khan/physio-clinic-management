@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import type { Patient, User } from "@prisma/client";
 import { ModalitiesPicker } from "@/components/modalities-picker";
+import { SubmissionKeyInput } from "@/components/submission-key-input";
 
 type Action = (
   prevState: { error?: string } | undefined,
@@ -15,6 +16,7 @@ export function PatientForm({
   physios,
   submitLabel,
   defaultClinicianId,
+  submissionKey,
 }: {
   action: Action;
   patient?: Patient;
@@ -22,11 +24,14 @@ export function PatientForm({
   submitLabel: string;
   /** Pre-selected clinician for a new patient (e.g. the physio registering them). */
   defaultClinicianId?: string;
+  /** One-time key for create forms (see src/lib/submission.ts). */
+  submissionKey?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
     <form action={formAction} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <SubmissionKeyInput value={submissionKey} />
       <Field label="Full name" name="fullName" required defaultValue={patient?.fullName} />
       <Field
         label="Date of birth"

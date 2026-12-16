@@ -15,6 +15,7 @@ import {
   noteWriteBlocker,
 } from "@/lib/clinical-notes";
 import { saveClinicalNoteAction } from "./actions";
+import { newSubmissionKey } from "@/lib/submission";
 
 export default async function ClinicalNotePage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -94,6 +95,7 @@ export default async function ClinicalNotePage({ params }: { params: Promise<{ i
           modalityOptions={MODALITIES}
           defaults={defaults}
           isRevision={!!head}
+          submissionKey={newSubmissionKey()}
         />
         {previous && (
           <aside className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800 lg:self-start">

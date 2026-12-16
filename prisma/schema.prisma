@@ -245,3 +245,15 @@ model AuditLog {
 
   @@index([entityType, entityId])
 }
+
+// One row per successfully processed form submission, so a retried request
+// (flaky network, double tap) is recognised and not applied twice.
+// id = sha256(one-time form key + submitted values). Rows expire after 2 days.
+model SubmissionKey {
+  id         String   @id
+  userId     String
+  resultPath String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}

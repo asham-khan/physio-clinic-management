@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { MODALITIES, noteWriteBlocker, parseExerciseLines } from "@/lib/clinical-notes";
+import { runOnce } from "@/lib/submission";
 
 function emptyToUndefined(value: FormDataEntryValue | null): string | undefined {
   const str = value?.toString().trim();
@@ -90,8 +91,9 @@ export async function saveClinicalNoteAction(
 
   const STALE = "This note was changed by someone else. Reload the page and try again.";
 
+  let result: Awaited<ReturnType<typeof runOnce>>;
   try {
-    await prisma.$transaction(async (tx) => {
+    result = await runOnce(formData, user.id, async (tx) => {
       // Serialize note writes per visit so two simultaneous first notes can't
       // both see "no head" and fork the chain.
       await tx.$queryRaw`SELECT id FROM "Visit" WHERE id = ${visitId} FOR UPDATE`;
@@ -126,6 +128,7 @@ export async function saveClinicalNoteAction(
       if (!supersedesId && visit.status === "CHECKED_IN") {
         await tx.visit.update({ where: { id: visitId }, data: { status: "IN_PROGRESS" } });
       }
+      return `/visits/${visitId}`;
     });
   } catch (err) {
     if (err instanceof StaleNoteError) return { error: STALE };
@@ -136,14 +139,14 @@ export async function saveClinicalNoteAction(
     throw err;
   }
 
-  if (!supersedesId && visit.status === "CHECKED_IN") {
+  if (!result.replay && !supersedesId && visit.status === "CHECKED_IN") {
     await logAudit(user.id, "visit", visitId, "UPDATE", {
       before: visit.status,
       after: "IN_PROGRESS",
     });
   }
 
-  redirect(`/visits/${visitId}`);
+  redirect(result.path);
 }
 
 class StaleNoteError extends Error {}

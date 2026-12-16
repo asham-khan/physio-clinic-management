@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/auth";
 import { logAudit } from "@/lib/audit";
 import { nextPatientNumber } from "@/lib/patient-number";
 import { mergeModalities } from "@/lib/modalities";
+import { runOnce } from "@/lib/submission";
 
 const patientSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required"),
@@ -88,9 +89,10 @@ export async function createPatientAction(
   const parsed = parsePatientForm(formData);
   const clinical = parseClinicalFields(formData);
 
-  const patient = await prisma.$transaction(async (tx) => {
+  let createdId: string | undefined;
+  const result = await runOnce(formData, user.id, async (tx) => {
     const patientNumber = await nextPatientNumber(tx);
-    return tx.patient.create({
+    const patient = await tx.patient.create({
       data: {
         patientNumber,
         fullName: parsed.fullName,
@@ -107,10 +109,14 @@ export async function createPatientAction(
         createdById: user.id,
       },
     });
+    createdId = patient.id;
+    return `/patients/${patient.id}`;
   });
 
-  await logAudit(user.id, "patient", patient.id, "CREATE", { ...parsed, ...clinical });
-  redirect(`/patients/${patient.id}`);
+  if (!result.replay && createdId) {
+    await logAudit(user.id, "patient", createdId, "CREATE", { ...parsed, ...clinical });
+  }
+  redirect(result.path);
 }
 
 export async function updatePatientAction(

@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/auth";
 import { CLINICIAN_ROLES, hasPermission, isClinician } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { nextVisitNumber } from "@/lib/visit-number";
+import { runOnce } from "@/lib/submission";
 import type { User, VisitStatus } from "@prisma/client";
 
 /** The chosen clinician must be an active Owner/Physio account. */
@@ -51,9 +52,10 @@ export async function createVisitAction(
     (await validClinicianId(patient.assignedPhysioId)) ||
     (isClinician(user.role) ? user.id : null);
 
-  const visit = await prisma.$transaction(async (tx) => {
+  let created: { id: string; patientId: string; visitNumber: number; scheduledAt: Date } | undefined;
+  const result = await runOnce(formData, user.id, async (tx) => {
     const visitNumber = await nextVisitNumber(parsed.data.patientId, tx);
-    return tx.visit.create({
+    created = await tx.visit.create({
       data: {
         patientId: parsed.data.patientId,
         visitNumber,
@@ -62,16 +64,20 @@ export async function createVisitAction(
         createdById: user.id,
       },
     });
+    // Local (clinic) date, not UTC, so late-night bookings land on the right day.
+    const d = created.scheduledAt;
+    const dateParam = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `/visits?date=${dateParam}`;
   });
 
-  await logAudit(user.id, "visit", visit.id, "CREATE", {
-    patientId: visit.patientId,
-    visitNumber: visit.visitNumber,
-    scheduledAt: visit.scheduledAt.toISOString(),
-  });
-
-  const dateParam = visit.scheduledAt.toISOString().slice(0, 10);
-  redirect(`/visits?date=${dateParam}`);
+  if (!result.replay && created) {
+    await logAudit(user.id, "visit", created.id, "CREATE", {
+      patientId: created.patientId,
+      visitNumber: created.visitNumber,
+      scheduledAt: created.scheduledAt.toISOString(),
+    });
+  }
+  redirect(result.path);
 }
 
 async function updateVisitStatus(
@@ -113,7 +119,7 @@ export async function cancelVisitAction(visitId: string): Promise<void> {
  * in, with the current user as clinician (or the patient's assigned clinician
  * for non-clinician staff), then opens the note form.
  */
-export async function startVisitNowAction(patientId: string): Promise<void> {
+export async function startVisitNowAction(patientId: string, formData: FormData): Promise<void> {
   const user = await requirePermission("visits.manage");
   if (!hasPermission(user.role, "visits.checkInOut")) return;
 
@@ -123,9 +129,10 @@ export async function startVisitNowAction(patientId: string): Promise<void> {
   const physioId = isClinician(user.role) ? user.id : await validClinicianId(patient.assignedPhysioId);
   const now = new Date();
 
-  const visit = await prisma.$transaction(async (tx) => {
+  let created: { id: string; visitNumber: number } | undefined;
+  const result = await runOnce(formData, user.id, async (tx) => {
     const visitNumber = await nextVisitNumber(patientId, tx);
-    return tx.visit.create({
+    const visit = await tx.visit.create({
       data: {
         patientId,
         visitNumber,
@@ -136,18 +143,19 @@ export async function startVisitNowAction(patientId: string): Promise<void> {
         createdById: user.id,
       },
     });
-  });
-
-  await logAudit(user.id, "visit", visit.id, "CREATE", {
-    patientId,
-    visitNumber: visit.visitNumber,
-    startedNow: true,
-    status: "CHECKED_IN",
-  });
-
-  redirect(
-    hasPermission(user.role, "clinicalNotes.create") && canChangeVisit(user, visit)
+    created = visit;
+    return hasPermission(user.role, "clinicalNotes.create") && canChangeVisit(user, visit)
       ? `/visits/${visit.id}/note`
-      : `/visits/${visit.id}`
-  );
+      : `/visits/${visit.id}`;
+  });
+
+  if (!result.replay && created) {
+    await logAudit(user.id, "visit", created.id, "CREATE", {
+      patientId,
+      visitNumber: created.visitNumber,
+      startedNow: true,
+      status: "CHECKED_IN",
+    });
+  }
+  redirect(result.path);
 }
