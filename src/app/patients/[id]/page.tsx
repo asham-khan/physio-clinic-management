@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, CLINICIAN_ROLES } from "@/lib/permissions";
+import { startVisitNowAction } from "@/app/visits/actions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { PatientForm } from "@/components/patient-form";
@@ -24,7 +25,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     (user.role !== "PHYSIO" || patient.assignedPhysioId === user.id);
 
   const physios = canEditFull
-    ? await prisma.user.findMany({ where: { role: "PHYSIO", active: true } })
+    ? await prisma.user.findMany({ where: { role: { in: [...CLINICIAN_ROLES] }, active: true }, orderBy: { name: "asc" } })
     : [];
 
   const canScheduleVisits = hasPermission(user.role, "visits.manage");
@@ -33,7 +34,6 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
         where: {
           patientId: patient.id,
           deletedAt: null,
-          ...(user.role === "PHYSIO" ? { physioId: user.id } : {}),
         },
         orderBy: { visitNumber: "desc" },
         include: { physio: true },
@@ -41,7 +41,6 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
     : [];
 
   // Current (head) note per visit, only for roles allowed to read clinical notes.
-  // `visits` is already scoped to the physio's own visits above.
   const headNotes = hasPermission(user.role, "clinicalNotes.view")
     ? await prisma.clinicalNote.findMany({
         where: { visitId: { in: visits.map((v) => v.id) }, supersededBy: null },
@@ -61,12 +60,24 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           </span>
         </h1>
         {canScheduleVisits && (
-          <Link
-            href={`/visits/new?patientId=${patient.id}`}
-            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            Schedule visit
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {hasPermission(user.role, "visits.checkInOut") && (
+              <form action={startVisitNowAction.bind(null, patient.id)}>
+                <button
+                  type="submit"
+                  className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+                >
+                  Start visit now
+                </button>
+              </form>
+            )}
+            <Link
+              href={`/visits/new?patientId=${patient.id}`}
+              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            >
+              Book for later
+            </Link>
+          </div>
         )}
       </div>
 

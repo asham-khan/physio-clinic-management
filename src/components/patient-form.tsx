@@ -14,11 +14,14 @@ export function PatientForm({
   patient,
   physios,
   submitLabel,
+  defaultClinicianId,
 }: {
   action: Action;
   patient?: Patient;
   physios: User[];
   submitLabel: string;
+  /** Pre-selected clinician for a new patient (e.g. the physio registering them). */
+  defaultClinicianId?: string;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
 
@@ -51,12 +54,12 @@ export function PatientForm({
       />
       <div className="space-y-1">
         <label htmlFor="assignedPhysioId" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          Assigned physiotherapist
+          Assigned clinician
         </label>
         <select
           id="assignedPhysioId"
           name="assignedPhysioId"
-          defaultValue={patient?.assignedPhysioId ?? ""}
+          defaultValue={patient ? (patient.assignedPhysioId ?? "") : (defaultClinicianId ?? "")}
           className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
         >
           <option value="">Unassigned</option>

@@ -14,10 +14,12 @@ export function ScheduleVisitForm({
   patients,
   physios,
   defaultPatientId,
+  defaultPhysioId,
 }: {
   patients: Patient[];
   physios: User[];
   defaultPatientId?: string;
+  defaultPhysioId?: string;
 }) {
   const [state, formAction, pending] = useActionState(createVisitAction, {});
 
@@ -61,15 +63,15 @@ export function ScheduleVisitForm({
 
       <div className="space-y-1">
         <label htmlFor="physioId" className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
-          Physiotherapist (optional — defaults to patient&apos;s assigned physio)
+          Clinician
         </label>
         <select
           id="physioId"
           name="physioId"
-          defaultValue=""
+          defaultValue={defaultPhysioId ?? ""}
           className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
         >
-          <option value="">Use patient&apos;s assigned physio</option>
+          <option value="">Patient&apos;s assigned clinician</option>
           {physios.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}

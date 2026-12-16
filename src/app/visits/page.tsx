@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, isClinician } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { VisitActions } from "@/components/visit-actions";
@@ -13,13 +13,17 @@ function todayISO(): string {
 export default async function VisitsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string }>;
+  searchParams: Promise<{ date?: string; show?: string }>;
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
   if (!hasPermission(user.role, "visits.view")) redirect("/dashboard");
 
-  const { date } = await searchParams;
+  const { date, show } = await searchParams;
+  // Clinicians can flip between their own list and everyone's. Physios default
+  // to their own; the Owner (who also oversees the clinic) defaults to all.
+  const clinician = isClinician(user.role);
+  const onlyMine = clinician && (show ? show === "mine" : user.role === "PHYSIO");
   const selectedDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : todayISO();
 
   const dayStart = new Date(`${selectedDate}T00:00:00`);
@@ -29,7 +33,7 @@ export default async function VisitsPage({
     where: {
       deletedAt: null,
       scheduledAt: { gte: dayStart, lte: dayEnd },
-      ...(user.role === "PHYSIO" ? { physioId: user.id } : {}),
+      ...(onlyMine ? { physioId: user.id } : {}),
     },
     orderBy: { scheduledAt: "asc" },
     include: { patient: true, physio: true },
@@ -66,7 +70,8 @@ export default async function VisitsPage({
         )}
       </div>
 
-      <form className="mt-4 flex items-center gap-2" action="/visits">
+      <form className="mt-4 flex flex-wrap items-center gap-2" action="/visits">
+        {clinician && <input type="hidden" name="show" value={onlyMine ? "mine" : "all"} />}
         <input
           type="date"
           name="date"
@@ -79,9 +84,26 @@ export default async function VisitsPage({
         >
           Go
         </button>
-        <Link href="/visits" className="text-sm text-zinc-500 underline">
+        <Link href={clinician ? `/visits?show=${onlyMine ? "mine" : "all"}` : "/visits"} className="text-sm text-zinc-500 underline">
           Today
         </Link>
+        {clinician && (
+          <span className="ml-auto flex overflow-hidden rounded-md border border-zinc-300 text-sm dark:border-zinc-700">
+            {(["mine", "all"] as const).map((opt) => {
+              const active = (opt === "mine") === onlyMine;
+              return (
+                <Link
+                  key={opt}
+                  href={`/visits?date=${selectedDate}&show=${opt}`}
+                  aria-current={active ? "page" : undefined}
+                  className={`px-3 py-1.5 ${active ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900"}`}
+                >
+                  {opt === "mine" ? "My visits" : "All clinicians"}
+                </Link>
+              );
+            })}
+          </span>
+        )}
       </form>
 
       <div className="mt-4 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
@@ -127,8 +149,8 @@ export default async function VisitsPage({
                   <VisitActions
                     visitId={visit.id}
                     status={visit.status}
-                    canCheckInOut={canCheckInOut}
-                    canManage={canManage}
+                    canCheckInOut={canCheckInOut && (user.role !== "PHYSIO" || visit.physioId === user.id)}
+                    canManage={canManage && (user.role !== "PHYSIO" || visit.physioId === user.id)}
                   />
                 </td>
               </tr>

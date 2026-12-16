@@ -5,6 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { ClinicalNoteView } from "@/components/clinical-note-view";
+import { VisitActions } from "@/components/visit-actions";
 import { canViewNotesForVisit, getNoteHistory, noteWriteBlocker } from "@/lib/clinical-notes";
 
 export default async function VisitDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,13 +19,14 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
     include: { patient: true, physio: true },
   });
   if (!visit || visit.deletedAt) notFound();
-  // Physios only see their own visits (same scoping as /visits).
-  if (user.role === "PHYSIO" && visit.physioId !== user.id) notFound();
 
   const canViewNotes = canViewNotesForVisit(user, visit);
   const history = canViewNotes ? await getNoteHistory(visit.id) : [];
   const head = history.find((n) => !history.some((other) => other.supersedesId === n.id)) ?? null;
   const canWrite = noteWriteBlocker(user, visit) === null;
+  const ownsOrNotPhysio = user.role !== "PHYSIO" || visit.physioId === user.id;
+  const canCheckInOut = hasPermission(user.role, "visits.checkInOut") && ownsOrNotPhysio;
+  const canManage = hasPermission(user.role, "visits.manage") && ownsOrNotPhysio;
 
   return (
     <AppShell user={user}>
@@ -38,17 +40,26 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
             {visit.scheduledAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} ·{" "}
-            {visit.physio?.name ?? "No physio assigned"} · {visit.status.replace("_", " ")}
+            {visit.physio?.name ?? "No clinician assigned"} · {visit.status.replace("_", " ")}
           </p>
         </div>
-        {canViewNotes && canWrite && (
-          <Link
-            href={`/visits/${visit.id}/note`}
-            className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            {head ? "Revise note" : "Write note"}
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <VisitActions
+            visitId={visit.id}
+            status={visit.status}
+            canCheckInOut={canCheckInOut}
+            canManage={canManage}
+            hideWhenEmpty
+          />
+          {canViewNotes && canWrite && (
+            <Link
+              href={`/visits/${visit.id}/note`}
+              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+            >
+              {head ? "Revise note" : "Write note"}
+            </Link>
+          )}
+        </div>
       </div>
 
       {canViewNotes && (

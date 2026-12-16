@@ -18,9 +18,9 @@ export const NOTE_ALLOWED_STATUSES: readonly VisitStatus[] = [
 type VisitLike = Pick<Visit, "physioId" | "status" | "deletedAt">;
 
 export function canViewNotesForVisit(user: User, visit: VisitLike): boolean {
-  if (!hasPermission(user.role, "clinicalNotes.view")) return false;
-  if (user.role === "PHYSIO" && visit.physioId !== user.id) return false;
-  return true;
+  // Small shared-care clinic: any clinician can read every note (continuity
+  // of care). Writing stays limited to your own visits (noteWriteBlocker).
+  return hasPermission(user.role, "clinicalNotes.view") && !visit.deletedAt;
 }
 
 /** Returns null if the user may write a note for this visit, else a human-readable reason. */

@@ -4,9 +4,22 @@ import { z } from "zod";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/auth";
+import { CLINICIAN_ROLES, hasPermission, isClinician } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { nextVisitNumber } from "@/lib/visit-number";
-import type { VisitStatus } from "@prisma/client";
+import type { User, VisitStatus } from "@prisma/client";
+
+/** The chosen clinician must be an active Owner/Physio account. */
+async function validClinicianId(id: string | undefined | null): Promise<string | null> {
+  if (!id) return null;
+  const u = await prisma.user.findUnique({ where: { id } });
+  return u && u.active && CLINICIAN_ROLES.includes(u.role) ? u.id : null;
+}
+
+/** Physios may only change visits they are the clinician on. */
+function canChangeVisit(user: User, visit: { physioId: string | null }): boolean {
+  return user.role !== "PHYSIO" || visit.physioId === user.id;
+}
 
 const scheduleSchema = z.object({
   patientId: z.string().min(1, "Select a patient"),
@@ -30,6 +43,14 @@ export async function createVisitAction(
   const patient = await prisma.patient.findUnique({ where: { id: parsed.data.patientId } });
   if (!patient || patient.deletedAt) return { error: "Patient not found." };
 
+  if (parsed.data.physioId && !(await validClinicianId(parsed.data.physioId))) {
+    return { error: "Pick a valid clinician." };
+  }
+  const physioId =
+    parsed.data.physioId ||
+    (await validClinicianId(patient.assignedPhysioId)) ||
+    (isClinician(user.role) ? user.id : null);
+
   const visit = await prisma.$transaction(async (tx) => {
     const visitNumber = await nextVisitNumber(parsed.data.patientId, tx);
     return tx.visit.create({
@@ -37,7 +58,7 @@ export async function createVisitAction(
         patientId: parsed.data.patientId,
         visitNumber,
         scheduledAt: new Date(parsed.data.scheduledAt),
-        physioId: parsed.data.physioId || patient.assignedPhysioId || undefined,
+        physioId,
         createdById: user.id,
       },
     });
@@ -62,6 +83,7 @@ async function updateVisitStatus(
   const user = await requirePermission(permission);
   const existing = await prisma.visit.findUnique({ where: { id: visitId } });
   if (!existing || existing.deletedAt) return;
+  if (!canChangeVisit(user, existing)) return;
 
   await prisma.visit.update({ where: { id: visitId }, data: { status: newStatus, ...extra } });
   await logAudit(user.id, "visit", visitId, "UPDATE", {
@@ -84,4 +106,48 @@ export async function markNoShowAction(visitId: string): Promise<void> {
 
 export async function cancelVisitAction(visitId: string): Promise<void> {
   await updateVisitStatus(visitId, "visits.manage", "CANCELLED");
+}
+
+/**
+ * Walk-in flow for clinicians: creates a visit for right now, already checked
+ * in, with the current user as clinician (or the patient's assigned clinician
+ * for non-clinician staff), then opens the note form.
+ */
+export async function startVisitNowAction(patientId: string): Promise<void> {
+  const user = await requirePermission("visits.manage");
+  if (!hasPermission(user.role, "visits.checkInOut")) return;
+
+  const patient = await prisma.patient.findUnique({ where: { id: patientId } });
+  if (!patient || patient.deletedAt) return;
+
+  const physioId = isClinician(user.role) ? user.id : await validClinicianId(patient.assignedPhysioId);
+  const now = new Date();
+
+  const visit = await prisma.$transaction(async (tx) => {
+    const visitNumber = await nextVisitNumber(patientId, tx);
+    return tx.visit.create({
+      data: {
+        patientId,
+        visitNumber,
+        scheduledAt: now,
+        checkedInAt: now,
+        status: "CHECKED_IN",
+        physioId,
+        createdById: user.id,
+      },
+    });
+  });
+
+  await logAudit(user.id, "visit", visit.id, "CREATE", {
+    patientId,
+    visitNumber: visit.visitNumber,
+    startedNow: true,
+    status: "CHECKED_IN",
+  });
+
+  redirect(
+    hasPermission(user.role, "clinicalNotes.create") && canChangeVisit(user, visit)
+      ? `/visits/${visit.id}/note`
+      : `/visits/${visit.id}`
+  );
 }

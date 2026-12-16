@@ -15,11 +15,13 @@ export function VisitActions({
   status,
   canCheckInOut,
   canManage,
+  hideWhenEmpty = false,
 }: {
   visitId: string;
   status: VisitStatus;
   canCheckInOut: boolean;
   canManage: boolean;
+  hideWhenEmpty?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -40,7 +42,7 @@ export function VisitActions({
     {
       label: "Check out",
       action: () => run(checkOutVisitAction),
-      show: canCheckInOut && status === "CHECKED_IN",
+      show: canCheckInOut && (status === "CHECKED_IN" || status === "IN_PROGRESS"),
     },
     {
       label: "No-show",
@@ -54,7 +56,7 @@ export function VisitActions({
     },
   ].filter((b) => b.show);
 
-  if (buttons.length === 0) return <span className="text-zinc-400">—</span>;
+  if (buttons.length === 0) return hideWhenEmpty ? null : <span className="text-zinc-400">—</span>;
 
   return (
     <div className="flex gap-2">

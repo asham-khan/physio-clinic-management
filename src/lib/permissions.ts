@@ -2,14 +2,17 @@ import type { Role } from "@prisma/client";
 
 export const PERMISSIONS = {
   "patients.view": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO", "ASSISTANT"],
-  "patients.create": ["OWNER", "ADMIN", "RECEPTIONIST"],
-  "patients.edit": ["OWNER", "ADMIN", "RECEPTIONIST"],
+  // No front desk at this clinic: physios register and update patients themselves.
+  "patients.create": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO"],
+  "patients.edit": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO"],
   "patients.editClinicalFields": ["OWNER", "ADMIN", "PHYSIO"],
   "patients.delete": ["OWNER", "ADMIN"],
 
   "visits.view": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO", "ASSISTANT"],
-  "visits.manage": ["OWNER", "ADMIN", "RECEPTIONIST"],
-  "visits.checkInOut": ["OWNER", "ADMIN", "RECEPTIONIST", "ASSISTANT"],
+  // Physios run their own visits; they may only change visits assigned to them
+  // (enforced in src/app/visits/actions.ts).
+  "visits.manage": ["OWNER", "ADMIN", "RECEPTIONIST", "PHYSIO"],
+  "visits.checkInOut": ["OWNER", "ADMIN", "RECEPTIONIST", "ASSISTANT", "PHYSIO"],
 
   "clinicalNotes.view": ["OWNER", "ADMIN", "PHYSIO"],
   "clinicalNotes.create": ["OWNER", "ADMIN", "PHYSIO"],
@@ -32,6 +35,14 @@ export type Permission = keyof typeof PERMISSIONS;
 
 export function hasPermission(role: Role, permission: Permission): boolean {
   return (PERMISSIONS[permission] as readonly Role[]).includes(role);
+}
+
+// Roles that treat patients: can be a patient's assigned clinician or a
+// visit's clinician. The Owner is also a doctor who sees patients.
+export const CLINICIAN_ROLES: readonly Role[] = ["OWNER", "PHYSIO"];
+
+export function isClinician(role: Role): boolean {
+  return CLINICIAN_ROLES.includes(role);
 }
 
 // Roles expected to only ever log in from the clinic's own device. Not a hard
