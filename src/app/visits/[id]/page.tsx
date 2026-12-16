@@ -52,7 +52,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
       </div>
 
       {canViewNotes && (
-        <section className="mt-6 max-w-2xl">
+        <section className="mt-6">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Clinical note</h2>
           {head ? (
             <div className="mt-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">

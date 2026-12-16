@@ -23,7 +23,7 @@ export function PatientForm({
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <form action={formAction} className="mt-4 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+    <form action={formAction} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Full name" name="fullName" required defaultValue={patient?.fullName} />
       <Field
         label="Date of birth"
@@ -165,6 +165,13 @@ export function ClinicalIntakeFields({ patient }: { patient?: Patient }) {
         defaultValue={patient?.treatmentPlan ?? undefined}
         className="sm:col-span-2"
       />
+      <TextArea
+        label="Exercises"
+        name="exercises"
+        placeholder="One per line, e.g. Bridges 3x12"
+        defaultValue={patient?.exercises ?? undefined}
+        className="sm:col-span-2"
+      />
       <div className="sm:col-span-2">
         <ModalitiesPicker name="modalities" label="Modalities" defaultValue={patient?.modalities} />
       </div>
@@ -176,11 +183,13 @@ function TextArea({
   label,
   name,
   defaultValue,
+  placeholder,
   className,
 }: {
   label: string;
   name: string;
   defaultValue?: string;
+  placeholder?: string;
   className?: string;
 }) {
   return (
@@ -192,6 +201,7 @@ function TextArea({
         id={name}
         name={name}
         defaultValue={defaultValue}
+        placeholder={placeholder}
         rows={3}
         className="w-full rounded-md border border-zinc-300 px-3 py-2 text-base focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900"
       />

@@ -25,8 +25,19 @@ async function main() {
     );
   }
 
-  await upsertUser("owner", "Clinic Owner", "OWNER", ownerPassword);
-  await upsertUser("admin", "Administrator", "ADMIN", adminPassword);
+  // Real names/usernames come from env so no personal details live in the repo.
+  await upsertUser(
+    process.env.SEED_OWNER_USERNAME || "owner",
+    process.env.SEED_OWNER_NAME || "Clinic Owner",
+    "OWNER",
+    ownerPassword
+  );
+  await upsertUser(
+    process.env.SEED_ADMIN_USERNAME || "admin",
+    process.env.SEED_ADMIN_NAME || "Administrator",
+    "ADMIN",
+    adminPassword
+  );
 }
 
 main()

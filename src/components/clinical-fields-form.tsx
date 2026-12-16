@@ -14,7 +14,7 @@ export function ClinicalFieldsForm({ action, patient }: { action: Action; patien
   const [state, formAction, pending] = useActionState(action, {});
 
   return (
-    <form action={formAction} className="mt-4 grid max-w-2xl grid-cols-1 gap-4 sm:grid-cols-2">
+    <form action={formAction} className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
       <ClinicalIntakeFields patient={patient} />
       {state?.error && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400 sm:col-span-2">

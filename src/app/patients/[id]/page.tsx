@@ -87,7 +87,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       )}
 
       {!canEditFull && !canEditClinical && (
-        <dl className="mt-4 grid max-w-2xl grid-cols-1 gap-3 text-sm sm:grid-cols-2">
+        <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
           <ReadOnlyField label="Phone" value={patient.phone} />
           <ReadOnlyField label="Gender" value={patient.gender} />
           <ReadOnlyField label="Emergency contact" value={patient.emergencyContactName} />
@@ -98,6 +98,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           <ReadOnlyField label="Investigation" value={patient.investigation} />
           <ReadOnlyField label="Diagnosis" value={patient.diagnosis} />
           <ReadOnlyField label="Treatment plan" value={patient.treatmentPlan} className="sm:col-span-2" />
+          <ReadOnlyField label="Exercises" value={patient.exercises} className="sm:col-span-2" />
           <ReadOnlyField
             label="Modalities"
             value={patient.modalities.length ? patient.modalities.join(", ") : null}
@@ -107,7 +108,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       )}
 
       {visits.length > 0 && (
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Visit history</h2>
           <ul className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
             {visits.map((visit) => (
@@ -126,7 +127,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       )}
 
       {timeline.length > 0 && (
-        <div className="mt-8 max-w-2xl">
+        <div className="mt-8">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Treatment timeline</h2>
           <div className="mt-2 overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-800">
             <table className="w-full text-sm">

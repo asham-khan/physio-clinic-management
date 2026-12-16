@@ -5,6 +5,8 @@ import { hasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { StaffActiveToggle } from "@/components/staff-active-toggle";
+import { ResetPasswordForm } from "@/components/reset-password-form";
+import { resetStaffPasswordAction } from "./actions";
 
 export default async function StaffPage() {
   const user = await getCurrentUser();
@@ -46,9 +48,21 @@ export default async function StaffPage() {
                 <td className="px-4 py-2">{member.username}</td>
                 <td className="px-4 py-2">{member.role}</td>
                 <td className="px-4 py-2">{member.active ? "Active" : "Inactive"}</td>
-                <td className="px-4 py-2">
-                  {member.role !== "OWNER" && member.id !== user.id && (
-                    <StaffActiveToggle userId={member.id} active={member.active} />
+                <td className="px-4 py-2 align-top">
+                  {member.id === user.id ? (
+                    <Link href="/account" className="text-sm text-zinc-500 underline">
+                      My account
+                    </Link>
+                  ) : (
+                    <div className="flex flex-wrap items-start gap-4">
+                      {member.role !== "OWNER" && (
+                        <StaffActiveToggle userId={member.id} active={member.active} />
+                      )}
+                      <ResetPasswordForm
+                        action={resetStaffPasswordAction.bind(null, member.id)}
+                        name={member.name}
+                      />
+                    </div>
                   )}
                 </td>
               </tr>

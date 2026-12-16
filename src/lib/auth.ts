@@ -107,3 +107,20 @@ export async function requirePermission(permission: Permission): Promise<User> {
   if (!user.active || !hasPermission(user.role, permission)) throw new ForbiddenError();
   return user;
 }
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+/**
+ * Signs a user out everywhere by deleting their sessions. Pass
+ * `keepCurrent: true` to leave the caller's own session (this browser) alive.
+ */
+export async function revokeSessions(userId: string, opts: { keepCurrent?: boolean } = {}): Promise<void> {
+  let currentId: string | undefined;
+  if (opts.keepCurrent) {
+    const cookieStore = await cookies();
+    currentId = cookieStore.get(SESSION_COOKIE)?.value;
+  }
+  await prisma.session.deleteMany({
+    where: { userId, ...(currentId ? { id: { not: currentId } } : {}) },
+  });
+}

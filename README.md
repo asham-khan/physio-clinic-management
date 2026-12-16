@@ -36,6 +36,8 @@ Requires Node 22+ and a PostgreSQL instance.
 cp .env.example .env              # fill in DATABASE_URL, SESSION_SECRET, etc.
 npm install
 npx prisma migrate dev            # applies migrations and generates the client
+# Creates the Owner + Admin logins. Names/usernames come from SEED_OWNER_NAME,
+# SEED_OWNER_USERNAME, SEED_ADMIN_NAME, SEED_ADMIN_USERNAME in .env
 SEED_OWNER_PASSWORD=... SEED_ADMIN_PASSWORD=... npx prisma db seed
 npm run dev
 ```
