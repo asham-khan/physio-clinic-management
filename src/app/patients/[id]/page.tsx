@@ -82,7 +82,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">{patient.fullName}</h1>
           <p className="mt-0.5 text-sm text-zinc-500">
             {patient.patientNumber}
-            {patient.dob && ` · ${ageFrom(patient.dob)} yrs (DOB ${patient.dob.toLocaleDateString(undefined, { timeZone: "UTC" })})`}
+            {patient.dob && ` · ${ageFrom(patient.dob)} yrs (DOB ${patient.dob.toLocaleDateString("en-PK", { timeZone: "UTC" })})`}
             {patient.gender && ` · ${patient.gender}`}
             {patient.phone && (
               <>
@@ -175,19 +175,50 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
       {visits.length > 0 && (
         <div className="mt-8">
           <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-300">Visit history</h2>
+          {/* Most recent 5 first; long-term patients can have dozens of sessions. */}
           <ul className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
-            {visits.map((visit) => (
-              <li key={visit.id} className="flex items-center justify-between px-4 py-2">
-                <span>
-                  <Link href={`/visits/${visit.id}`} className="underline">
-                    Visit #{visit.visitNumber}
-                  </Link> — {visit.scheduledAt.toLocaleDateString()}{" "}
-                  <span className="text-zinc-500">({visit.physio?.name ?? "unassigned"})</span>
-                </span>
-                <span className="text-zinc-500">{visit.status.replace("_", " ")}</span>
+            {visits.slice(0, 5).map((visit) => (
+              <li key={visit.id}>
+                <Link href={`/visits/${visit.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                  <span className="min-w-0">
+                    <span className="font-medium underline">Visit #{visit.visitNumber}</span>{" "}
+                    <span className="text-zinc-500">
+                      · {visit.scheduledAt.toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })} ·{" "}
+                      {visit.physio?.name ?? "unassigned"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-zinc-500">
+                    {visit.status.replaceAll("_", " ")}
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
+          {visits.length > 5 && (
+            <details className="mt-2">
+              <summary className="cursor-pointer py-1 text-sm text-zinc-600 underline dark:text-zinc-400">
+                Show all {visits.length} visits
+              </summary>
+              <ul className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+                {visits.slice(5).map((visit) => (
+              <li key={visit.id}>
+                <Link href={`/visits/${visit.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                  <span className="min-w-0">
+                    <span className="font-medium underline">Visit #{visit.visitNumber}</span>{" "}
+                    <span className="text-zinc-500">
+                      · {visit.scheduledAt.toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })} ·{" "}
+                      {visit.physio?.name ?? "unassigned"}
+                    </span>
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-zinc-500">
+                    {visit.status.replaceAll("_", " ")}
+                  </span>
+                </Link>
+              </li>
+                ))}
+              </ul>
+            </details>
+          )}
         </div>
       )}
 
@@ -212,7 +243,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
                         <Link href={`/visits/${visit.id}`} className="underline">
                           #{visit.visitNumber}
                         </Link>{" "}
-                        <span className="text-zinc-500">{visit.scheduledAt.toLocaleDateString()}</span>
+                        <span className="text-zinc-500">{visit.scheduledAt.toLocaleDateString("en-PK")}</span>
                       </td>
                       <td className="px-4 py-2">
                         {note.painScoreBefore ?? "—"} → {note.painScoreAfter ?? "—"}
@@ -261,7 +292,40 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           )}
 
           {ledger.length > 0 ? (
-            <div className="mt-4 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <>
+            {/* Phones: one line per entry, amount and running balance on the right. */}
+            <ul className="mt-4 divide-y divide-zinc-200 rounded-lg border border-zinc-200 text-sm sm:hidden dark:divide-zinc-800 dark:border-zinc-800">
+              {[...ledger].reverse().map((row) => {
+                const st = balanceStatus(row.runningBalance);
+                return (
+                  <li key={`m-${row.kind}-${row.id}`} className="flex items-start justify-between gap-3 px-4 py-3">
+                    <span className="min-w-0">
+                      <span className="block">{row.description}</span>
+                      <span className="block text-xs text-zinc-500">
+                        {row.date.toLocaleDateString("en-PK", { day: "numeric", month: "short" })} · {row.enteredBy}
+                        {!editBlocker(user, row) && (
+                          <>
+                            {" · "}
+                            <Link href={`/billing/${row.kind}/${row.id}`} className="underline">
+                              Edit
+                            </Link>
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-semibold tabular-nums">
+                        {row.kind === "charge" ? formatMoney(row.amount) : `− ${formatMoney(row.amount.abs())}`}
+                      </span>
+                      <span className={`block text-xs ${LEDGER_TONE[st.tone]}`}>
+                        {st.tone === "due" ? `${formatMoney(row.runningBalance)} due` : st.tone === "advance" ? `${formatMoney(row.runningBalance.abs())} adv.` : "Settled"}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-4 hidden overflow-x-auto rounded-lg border border-zinc-200 sm:block dark:border-zinc-800">
               <table className="w-full text-sm">
                 <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
                   <tr>
@@ -279,7 +343,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
                     return (
                       <tr key={`${row.kind}-${row.id}`} className="border-t border-zinc-200 dark:border-zinc-800">
                         <td className="whitespace-nowrap px-4 py-2 text-zinc-500">
-                          {row.date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}
+                          {row.date.toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })}
                         </td>
                         <td className="px-4 py-2">
                           {row.description} <span className="text-zinc-500">· {row.enteredBy}</span>
@@ -306,6 +370,7 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
                 </tbody>
               </table>
             </div>
+            </>
           ) : (
             <p className="mt-3 text-sm text-zinc-500">No charges or payments yet.</p>
           )}

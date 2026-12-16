@@ -43,7 +43,7 @@ export default async function DashboardPage() {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">Welcome, {user.name}</h1>
         <p className="text-sm text-zinc-500">
-          {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+          {new Date().toLocaleDateString("en-PK", { weekday: "long", day: "numeric", month: "long" })}
         </p>
       </div>
 
@@ -187,7 +187,7 @@ function AttentionList({
                 {showClinician && v.physio && <span className="text-zinc-500"> · {v.physio.name}</span>}
               </span>
               <span className="text-zinc-500">
-                {v.scheduledAt.toLocaleDateString([], { day: "numeric", month: "short" })}
+                {v.scheduledAt.toLocaleDateString("en-PK", { day: "numeric", month: "short" })}
               </span>
             </Link>
           </li>

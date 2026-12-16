@@ -103,7 +103,7 @@ export default async function ClinicalNotePage({ params }: { params: Promise<{ i
               Previous note — visit #{previous.visit.visitNumber}
             </h2>
             <p className="mb-3 text-xs text-zinc-500">
-              {previous.visit.scheduledAt.toLocaleDateString()} · {previous.author.name}
+              {previous.visit.scheduledAt.toLocaleDateString("en-PK")} · {previous.author.name}
             </p>
             <ClinicalNoteView note={previous} />
           </aside>

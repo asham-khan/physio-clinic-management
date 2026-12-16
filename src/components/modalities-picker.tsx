@@ -61,7 +61,7 @@ export function ModalitiesPicker({
           {listed.map((m) => (
             <label
               key={m}
-              className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="flex cursor-pointer items-center gap-2 rounded px-2 py-2 text-sm text-zinc-800 hover:bg-zinc-100 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               <input
                 type="checkbox"
@@ -69,7 +69,7 @@ export function ModalitiesPicker({
                 value={m}
                 checked={selected.includes(m)}
                 onChange={() => toggle(m)}
-                className="h-4 w-4"
+                className="h-5 w-5 shrink-0"
               />
               {m}
             </label>

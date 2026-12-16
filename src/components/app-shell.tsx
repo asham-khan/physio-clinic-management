@@ -41,7 +41,9 @@ export function AppShell({ user, children }: { user: User; children: React.React
           </div>
         </div>
         {/* One row; on phones it scrolls sideways instead of wrapping onto extra lines. */}
-        <nav className={`${COLUMN} -mb-px flex gap-1 overflow-x-auto whitespace-nowrap pb-0 [scrollbar-width:none]`}>
+        <nav
+          className={`${COLUMN} -mb-px flex gap-1 overflow-x-auto whitespace-nowrap pb-0 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_85%,transparent)] sm:[mask-image:none]`}
+        >
           {navItems.map((item) => (
             <Link
               key={item.href}

@@ -46,7 +46,7 @@ export default async function EditMoneyEntryPage({
         </Link>
         {entry.visit && <> · Session #{entry.visit.visitNumber}</>} · {formatMoney(entry.amount)}
         {payment && <> · {methodLabel(payment.method)}</>} · entered by {entry.createdBy.name},{" "}
-        {entry.createdAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+        {entry.createdAt.toLocaleString("en-PK", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
       </p>
 
       {blocked ? (

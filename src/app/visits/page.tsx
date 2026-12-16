@@ -118,7 +118,7 @@ export default async function VisitsPage({
                     {visit.patient.fullName}
                   </Link>
                   <p className="text-sm text-zinc-500">
-                    {visit.scheduledAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · Visit #
+                    {visit.scheduledAt.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" })} · Visit #
                     {visit.visitNumber} · {visit.physio?.name ?? "No clinician"}
                   </p>
                 </div>
@@ -165,7 +165,7 @@ export default async function VisitsPage({
             {visits.map((visit) => (
               <tr key={visit.id} className="border-t border-zinc-200 dark:border-zinc-800">
                 <td className="px-4 py-2">
-                  {visit.scheduledAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  {visit.scheduledAt.toLocaleTimeString("en-PK", { hour: "2-digit", minute: "2-digit" })}
                 </td>
                 <td className="px-4 py-2">
                   <Link href={`/patients/${visit.patientId}`} className="font-medium text-zinc-900 dark:text-zinc-50">

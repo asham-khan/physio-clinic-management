@@ -126,7 +126,7 @@ export default async function PatientsPage({
                 <td className="px-4 py-2">{patient.fullName}</td>
                 <td className="px-4 py-2">{patient.phone ?? "—"}</td>
                 <td className="px-4 py-2">{patient.assignedPhysio?.name ?? "—"}</td>
-                <td className="px-4 py-2">{patient.registrationDate.toLocaleDateString()}</td>
+                <td className="px-4 py-2">{patient.registrationDate.toLocaleDateString("en-PK")}</td>
                 {canSeeMoney && (
                   <td className="whitespace-nowrap px-4 py-2 text-right">
                     <BalanceCell value={balances.get(patient.id)} />

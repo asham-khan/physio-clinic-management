@@ -45,8 +45,8 @@ function MethodChoice({ methods, defaultValue, name = "method" }: { methods: Met
       <legend className={labelClass}>Paid by</legend>
       <div className="flex flex-wrap gap-4 pt-1">
         {methods.map((m) => (
-          <label key={m.value} className="flex items-center gap-2 text-base text-zinc-800 dark:text-zinc-200">
-            <input type="radio" name={name} value={m.value} defaultChecked={m.value === (defaultValue ?? methods[0].value)} className="h-4 w-4" />
+          <label key={m.value} className="flex items-center gap-2 py-1 text-base text-zinc-800 dark:text-zinc-200">
+            <input type="radio" name={name} value={m.value} defaultChecked={m.value === (defaultValue ?? methods[0].value)} className="h-5 w-5" />
             {m.label}
           </label>
         ))}
@@ -136,14 +136,22 @@ export function SessionBillingForm({
       </div>
       <MethodChoice methods={methods} />
       <p className="text-xs text-zinc-500">
-        Leave &ldquo;Amount paid now&rdquo; empty if the patient didn&apos;t pay today. Any advance is used automatically.
+        {hasCharge
+          ? "Only fill this in if the patient is paying more now."
+          : "Leave “Amount paid now” empty if the patient didn't pay today. Any advance is used automatically."}
       </p>
-      <div className="rounded-md bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-900">
-        <span className="text-zinc-500">Before this session: </span>
-        <span className={before.className}>{before.text}</span>
-        <span className="mx-2 text-zinc-400">→</span>
-        <span className="text-zinc-500">After saving: </span>
-        <strong className={after.className}>{after.text}</strong>
+      <div className="flex flex-col gap-1 rounded-md bg-zinc-50 px-3 py-2 text-sm sm:flex-row sm:flex-wrap sm:gap-x-2 dark:bg-zinc-900">
+        <span>
+          <span className="text-zinc-500">{hasCharge ? "Now: " : "Before this session: "}</span>
+          <span className={before.className}>{before.text}</span>
+        </span>
+        <span aria-hidden className="hidden text-zinc-400 sm:inline">
+          →
+        </span>
+        <span>
+          <span className="text-zinc-500">After saving: </span>
+          <strong className={after.className}>{after.text}</strong>
+        </span>
       </div>
       <ErrorText error={state?.error} />
       <button type="submit" disabled={pending} className={buttonClass}>

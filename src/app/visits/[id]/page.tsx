@@ -62,8 +62,9 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
             </span>
           </h1>
           <p className="mt-1 text-sm text-zinc-500">
-            {visit.scheduledAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} ·{" "}
-            {visit.physio?.name ?? "No clinician assigned"} · {visit.status.replace("_", " ")}
+            {visit.scheduledAt.toLocaleString("en-PK", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })} ·{" "}
+            {visit.physio?.name ?? "No clinician assigned"} ·{" "}
+            <span className="whitespace-nowrap font-medium">{visit.status.replaceAll("_", " ")}</span>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -91,7 +92,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
           {head ? (
             <div className="mt-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
               <p className="mb-3 text-xs text-zinc-500">
-                By {head.author.name} · {head.createdAt.toLocaleString()}
+                By {head.author.name} · {head.createdAt.toLocaleString("en-PK", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
                 {history.length > 1 && ` · revision ${history.length}`}
               </p>
               <ClinicalNoteView note={head} />
@@ -112,7 +113,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
                 {[...history].reverse().map((note, i) => (
                   <li key={note.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
                     <p className="mb-3 text-xs text-zinc-500">
-                      Version {history.length - i} · {note.author.name} · {note.createdAt.toLocaleString()}
+                      Version {history.length - i} · {note.author.name} · {note.createdAt.toLocaleString("en-PK", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
                       {note.revisionReason && <> · Reason: {note.revisionReason}</>}
                     </p>
                     <ClinicalNoteView note={note} />

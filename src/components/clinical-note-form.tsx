@@ -57,13 +57,13 @@ export function ClinicalNoteForm({
         <legend className={labelClass}>Modalities</legend>
         <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
           {modalityOptions.map((m) => (
-            <label key={m} className="flex items-center gap-2 text-sm text-zinc-800 dark:text-zinc-200">
+            <label key={m} className="flex items-center gap-2 py-1 text-sm text-zinc-800 dark:text-zinc-200">
               <input
                 type="checkbox"
                 name="modalities"
                 value={m}
                 defaultChecked={selected.has(m)}
-                className="h-4 w-4"
+                className="h-5 w-5 shrink-0"
               />
               {m}
             </label>
