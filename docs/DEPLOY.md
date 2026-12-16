@@ -17,8 +17,11 @@ the free tier is not charged), a free DuckDNS account, and a password manager.
 2. **Upgrade the account to "Pay As You Go"** (Billing → Upgrade). You still pay
    nothing while you stay inside the Always Free limits, but Oracle **reclaims
    idle Always Free servers** — and a small clinic app is "idle" by their
-   definition. Pay As You Go accounts are not reclaimed. Set a budget alert of
-   $1 (Billing → Budgets) so you'd hear about any charge immediately.
+   definition. Upgrading may lower that risk and often helps with "Out of
+   capacity" errors, but Oracle's documentation doesn't promise either, so keep
+   the off-site backups working. **Before upgrading**, set a $1 budget alert
+   (Billing → Budgets); it warns you but does not stop charges. The upgrade may
+   place a temporary hold on your card.
 3. On your Mac, make an SSH key if you don't have one:
    ```sh
    ssh-keygen -t ed25519 -C clinic-server     # on your Mac; press Enter for defaults
@@ -26,13 +29,17 @@ the free tier is not charged), a free DuckDNS account, and a password manager.
    ```
 4. Compute → Instances → **Create instance**:
    - Image: **Canonical Ubuntu 24.04**
-   - Shape: **Ampere → VM.Standard.A1.Flex**, 2 OCPU, 12 GB memory (free)
-   - Networking: keep "Assign a public IPv4 address"
+   - Shape: **Ampere → VM.Standard.A1.Flex**, at most 2 OCPU and
+     12 GB memory (the free limit; 1 OCPU / 6 GB should also do)
+   - Networking: select an existing network and its **public subnet**, and turn on
+     "Automatically assign public IPv4 address". If that switch is greyed out,
+     first create the network with Networking → Virtual cloud networks → **VCN
+     Wizard → Create VCN with Internet Connectivity**, then select it here.
    - SSH keys: paste the line from step 3
    - Boot volume: 50 GB is plenty
 
-   If it says *Out of capacity*, try again later or pick another
-   availability domain — this is common for free Ampere servers.
+   If it says *Out of capacity*, try again later, or upgrade to Pay As You Go
+   (step 2). Regions with several availability domains also let you try another.
 5. **Make the IP permanent**: Networking → IP Management → Reserved public IPs
    → Reserve, then attach it to the server's VNIC (instance → Attached VNICs →
    IPv4 addresses → edit → Reserved public IP). Note the IP address.
@@ -82,7 +89,7 @@ age-keygen -o backup-key.txt                 # prints "Public key: age1..."
 - Copy the `age1...` public key — it goes in `.env` below.
 - Then delete the file from your Mac: `rm backup-key.txt`.
 
-## 6. Off-site backup storage (Oracle Object Storage, free 20 GB)
+## 6. Off-site backup storage (Oracle Object Storage, 10 GB of Standard storage free)
 
 1. Storage → Buckets → **Create bucket** named `clinic-backups` (private,
    Standard tier).
@@ -216,8 +223,8 @@ docker compose exec backup tail /backups/backup.log
 - **Site doesn't load / certificate error**: ports 80 and 443 must be open in
   *both* places (step 2), and DuckDNS must point at the server's IP. Check
   `docker compose logs caddy`.
-- **"Out of capacity" when creating the server**: retry later or another
-  availability domain.
-- **Server disappeared after some weeks**: the account wasn't upgraded to Pay
-  As You Go (step 1.2) and Oracle reclaimed the idle server. Create a new one
-  and restore the latest backup from Object Storage.
+- **"Out of capacity" when creating the server**: retry later, try
+  another availability domain if the region has one, or upgrade (step 1.2).
+- **Server disappeared or stopped after some weeks**: Oracle may have reclaimed
+  it as idle (step 1.2). If it can't be started again, create a new one and
+  restore the latest backup from Object Storage.
