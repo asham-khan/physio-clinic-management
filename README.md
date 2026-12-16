@@ -33,7 +33,7 @@ small clinic (10–25 patients/day).
 Requires Node 22+ and a PostgreSQL instance.
 
 ```bash
-cp .env.example .env              # fill in CLINIC_NAME, DATABASE_URL, SESSION_SECRET, etc.
+cp .env.example .env              # fill in CLINIC_NAME, DATABASE_URL, etc.
 npm install
 npx prisma migrate dev            # applies migrations and generates the client
 # Creates the Owner + Admin logins. Names/usernames come from SEED_OWNER_NAME,
@@ -71,3 +71,7 @@ scripts/          Backup script for production deployments
 ## License
 
 Private/unlicensed — all rights reserved.
+
+## Deploying
+
+See [docs/DEPLOY.md](docs/DEPLOY.md) for putting the app on an Oracle Cloud Always Free server with automatic HTTPS and nightly encrypted backups.

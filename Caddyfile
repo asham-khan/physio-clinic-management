@@ -1,4 +1,17 @@
+# HTTPS is automatic: Caddy gets and renews a free Let's Encrypt certificate
+# for CLINIC_DOMAIN (needs ports 80 and 443 open to the internet).
 {$CLINIC_DOMAIN} {
+	encode gzip zstd
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+		-X-Powered-By
+	}
+
 	reverse_proxy app:3000
-	encode gzip
 }

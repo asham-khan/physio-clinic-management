@@ -1,0 +1,18 @@
+# Never send secrets or machine-specific files into the image build.
+.env
+.env.*
+!.env.example
+node_modules
+.next
+.git
+.gitignore
+*.log
+*.bundle
+backup-key*.txt
+PROJECT_STATUS.md
+AGENTS.md
+CLAUDE.md
+.DS_Store
+.vscode
+.idea
+coverage
