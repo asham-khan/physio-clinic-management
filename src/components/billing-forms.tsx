@@ -11,12 +11,13 @@ const labelClass = "text-sm font-medium text-zinc-700 dark:text-zinc-300";
 const buttonClass =
   "rounded-md bg-zinc-900 px-4 py-2 text-base font-medium text-white hover:bg-zinc-700 disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900";
 
-const inrWhole = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-const inrPaise = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 });
-const inr = { format: (n: number) => (Number.isInteger(n) ? inrWhole : inrPaise).format(n) };
+// Pakistani rupees; keep in sync with formatMoney in src/lib/billing.ts.
+const moneyWhole = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 });
+const moneyFraction = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", minimumFractionDigits: 2 });
+const money = { format: (n: number) => (Number.isInteger(n) ? moneyWhole : moneyFraction).format(n) };
 
 function toNumber(v: string): number {
-  const n = Number(v.replace(/[₹,\s]/g, ""));
+  const n = Number(v.replace(/^\s*(rs\.?|pkr)/i, "").replace(/[,\s]/g, ""));
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
@@ -24,8 +25,8 @@ function toNumber(v: string): number {
 function describe(balance: number): { text: string; className: string } {
   const rounded = Math.round(balance * 100) / 100;
   if (rounded === 0) return { text: "All settled", className: "text-zinc-700 dark:text-zinc-300" };
-  if (rounded > 0) return { text: `Balance due ${inr.format(rounded)}`, className: "text-amber-700 dark:text-amber-400" };
-  return { text: `Advance left ${inr.format(-rounded)}`, className: "text-green-700 dark:text-green-400" };
+  if (rounded > 0) return { text: `Balance due ${money.format(rounded)}`, className: "text-amber-700 dark:text-amber-400" };
+  return { text: `Advance left ${money.format(-rounded)}`, className: "text-green-700 dark:text-green-400" };
 }
 
 function ErrorText({ error }: { error?: string }) {
@@ -76,7 +77,7 @@ function AmountInput({
         {label}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500">₹</span>
+        <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-zinc-500">Rs</span>
         <input
           id={id}
           name={name}
@@ -87,7 +88,7 @@ function AmountInput({
           value={value}
           defaultValue={defaultValue}
           onChange={onChange ? (e) => onChange(e.target.value) : undefined}
-          className={`${inputClass} pl-7`}
+          className={`${inputClass} pl-10`}
         />
       </div>
     </div>

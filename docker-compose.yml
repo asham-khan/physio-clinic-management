@@ -18,6 +18,9 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       SESSION_SECRET: ${SESSION_SECRET}
       NODE_ENV: production
+      CLINIC_NAME: ${CLINIC_NAME:-}
+      # "Today"/"this month" in reports follow this timezone.
+      TZ: ${CLINIC_TZ:-Asia/Karachi}
     depends_on:
       - postgres
     networks:

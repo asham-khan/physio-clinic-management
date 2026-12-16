@@ -12,6 +12,7 @@ export function AppShell({ user, children }: { user: User; children: React.React
     { href: "/dashboard", label: "Dashboard", show: true },
     { href: "/patients", label: "Patients", show: hasPermission(user.role, "patients.view") },
     { href: "/visits", label: "Visits", show: hasPermission(user.role, "visits.view") },
+    { href: "/reports", label: "Reports", show: hasPermission(user.role, "reports.ownPatients") },
     { href: "/staff", label: "Staff", show: hasPermission(user.role, "staff.manage") },
   ].filter((item) => item.show);
 

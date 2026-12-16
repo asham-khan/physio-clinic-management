@@ -11,7 +11,7 @@ import { ClinicalFieldsForm } from "@/components/clinical-fields-form";
 import { modalitiesLabel } from "@/lib/clinical-notes";
 import { RecordPaymentForm } from "@/components/billing-forms";
 import { recordPaymentAction } from "@/app/billing/actions";
-import { balanceStatus, editBlocker, formatINR, getPatientBalance, getPatientLedger, PAYMENT_METHODS } from "@/lib/billing";
+import { balanceStatus, editBlocker, formatMoney, getPatientBalance, getPatientLedger, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function PatientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -193,11 +193,11 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
             </div>
             <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Total charged</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums">{formatINR(balance.charged)}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{formatMoney(balance.charged)}</p>
             </div>
             <div className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Total paid</p>
-              <p className="mt-1 text-lg font-semibold tabular-nums">{formatINR(balance.paid)}</p>
+              <p className="mt-1 text-lg font-semibold tabular-nums">{formatMoney(balance.paid)}</p>
             </div>
           </div>
 
@@ -241,13 +241,13 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
                           {row.description} <span className="text-zinc-500">· {row.enteredBy}</span>
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">
-                          {row.kind === "charge" ? formatINR(row.amount) : ""}
+                          {row.kind === "charge" ? formatMoney(row.amount) : ""}
                         </td>
                         <td className="px-4 py-2 text-right tabular-nums">
-                          {row.kind === "payment" ? formatINR(row.amount.abs()) : ""}
+                          {row.kind === "payment" ? formatMoney(row.amount.abs()) : ""}
                         </td>
                         <td className={`whitespace-nowrap px-4 py-2 text-right text-xs ${LEDGER_TONE[st.tone]}`}>
-                          {st.tone === "due" ? `${formatINR(row.runningBalance)} due` : st.tone === "advance" ? `${formatINR(row.runningBalance.abs())} advance` : "Settled"}
+                          {st.tone === "due" ? `${formatMoney(row.runningBalance)} due` : st.tone === "advance" ? `${formatMoney(row.runningBalance.abs())} advance` : "Settled"}
                         </td>
                         <td className="px-4 py-2 text-right">
                           {!editBlocker(user, row) && (

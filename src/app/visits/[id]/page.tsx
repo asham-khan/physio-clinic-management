@@ -9,7 +9,7 @@ import { VisitActions } from "@/components/visit-actions";
 import { canViewNotesForVisit, getNoteHistory, noteWriteBlocker, NOTE_ALLOWED_STATUSES } from "@/lib/clinical-notes";
 import { SessionBillingForm } from "@/components/billing-forms";
 import { saveSessionBillingAction } from "@/app/billing/actions";
-import { balanceStatus, editBlocker, formatINR, getPatientBalance, methodLabel, PAYMENT_METHODS } from "@/lib/billing";
+import { balanceStatus, editBlocker, formatMoney, getPatientBalance, methodLabel, PAYMENT_METHODS } from "@/lib/billing";
 
 export default async function VisitDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -138,7 +138,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
               {charge && (
                 <MoneyRow
                   label="Session charge"
-                  amount={formatINR(charge.amount)}
+                  amount={formatMoney(charge.amount)}
                   by={charge.createdBy.name}
                   editHref={editBlocker(user, charge) ? null : `/billing/charge/${charge.id}?from=visit`}
                 />
@@ -147,7 +147,7 @@ export default async function VisitDetailPage({ params }: { params: Promise<{ id
                 <MoneyRow
                   key={p.id}
                   label={`Paid · ${methodLabel(p.method)}`}
-                  amount={`− ${formatINR(p.amount)}`}
+                  amount={`− ${formatMoney(p.amount)}`}
                   by={p.createdBy.name}
                   editHref={editBlocker(user, p) ? null : `/billing/payment/${p.id}?from=visit`}
                 />

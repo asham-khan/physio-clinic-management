@@ -5,7 +5,7 @@ import { hasPermission } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
 import { AppShell } from "@/components/app-shell";
 import { EditEntryForm, RemoveEntryForm } from "@/components/billing-forms";
-import { editBlocker, formatINR, methodLabel, needsReason, PAYMENT_METHODS } from "@/lib/billing";
+import { editBlocker, formatMoney, methodLabel, needsReason, PAYMENT_METHODS } from "@/lib/billing";
 import { removeEntryAction, updateChargeAction, updatePaymentAction } from "../../actions";
 
 export default async function EditMoneyEntryPage({
@@ -44,7 +44,7 @@ export default async function EditMoneyEntryPage({
         <Link href={`/patients/${entry.patientId}`} className="underline">
           {entry.patient.fullName}
         </Link>
-        {entry.visit && <> · Session #{entry.visit.visitNumber}</>} · {formatINR(entry.amount)}
+        {entry.visit && <> · Session #{entry.visit.visitNumber}</>} · {formatMoney(entry.amount)}
         {payment && <> · {methodLabel(payment.method)}</>} · entered by {entry.createdBy.name},{" "}
         {entry.createdAt.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
       </p>

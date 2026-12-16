@@ -15,21 +15,22 @@ export function methodLabel(m: PaymentMethod): string {
   return PAYMENT_METHODS.find((x) => x.value === m)?.label ?? m;
 }
 
-const inrWhole = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
-const inrPaise = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 });
+// The clinic is in Pakistan: amounts are Pakistani rupees (PKR).
+const moneyWhole = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", maximumFractionDigits: 0 });
+const moneyFraction = new Intl.NumberFormat("en-PK", { style: "currency", currency: "PKR", minimumFractionDigits: 2 });
 
-/** ₹1,200 for whole rupees, ₹450.50 when there are paise. */
-export function formatINR(value: Prisma.Decimal | number): string {
+/** "Rs 1,200" for whole rupees, "Rs 450.50" when there is a fraction. */
+export function formatMoney(value: Prisma.Decimal | number): string {
   const n = typeof value === "number" ? value : value.toNumber();
-  return (Number.isInteger(n) ? inrWhole : inrPaise).format(n);
+  return (Number.isInteger(n) ? moneyWhole : moneyFraction).format(n);
 }
 
 /**
- * Parses a rupee amount typed by staff ("800", "1,200", "₹ 450.50").
+ * Parses a rupee amount typed by staff ("800", "1,200", "Rs 450.50").
  * Returns null if it isn't a valid amount of at most 2 decimals.
  */
 export function parseAmount(raw: FormDataEntryValue | null): Prisma.Decimal | null {
-  const cleaned = (raw?.toString() ?? "").replace(/[₹,\s]/g, "");
+  const cleaned = (raw?.toString() ?? "").replace(/^\s*(rs\.?|pkr)/i, "").replace(/[,\s]/g, "");
   if (!/^\d{1,7}(\.\d{1,2})?$/.test(cleaned)) return null;
   return new Prisma.Decimal(cleaned);
 }
@@ -94,11 +95,11 @@ export async function getBalances(patientIds: string[]): Promise<Map<string, Pri
   return out;
 }
 
-/** "Balance due ₹300" / "Advance left ₹500" / "All settled". */
+/** "Balance due Rs 300" / "Advance left Rs 500" / "All settled". */
 export function balanceStatus(balance: Prisma.Decimal): { label: string; tone: "due" | "advance" | "settled" } {
   if (balance.isZero()) return { label: "All settled", tone: "settled" };
-  if (balance.isPositive()) return { label: `Balance due ${formatINR(balance)}`, tone: "due" };
-  return { label: `Advance left ${formatINR(balance.abs())}`, tone: "advance" };
+  if (balance.isPositive()) return { label: `Balance due ${formatMoney(balance)}`, tone: "due" };
+  return { label: `Advance left ${formatMoney(balance.abs())}`, tone: "advance" };
 }
 
 export type LedgerRow = {
