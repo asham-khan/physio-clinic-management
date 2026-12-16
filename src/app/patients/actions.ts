@@ -27,7 +27,7 @@ const clinicalFieldsSchema = z.object({
   assessment: z.string().max(5000).optional(),
   investigation: z.string().max(5000).optional(),
   diagnosis: z.string().max(5000).optional(),
-  treatmentPlan: z.string().max(5000).optional(),
+  suggestions: z.string().max(5000).optional(),
   exercises: z.string().max(5000).optional(),
   modalities: z.array(z.string().trim().min(1).max(100)).max(30),
 });
@@ -40,7 +40,7 @@ function parseClinicalFields(formData: FormData) {
     assessment: emptyToUndefined(formData.get("assessment")),
     investigation: emptyToUndefined(formData.get("investigation")),
     diagnosis: emptyToUndefined(formData.get("diagnosis")),
-    treatmentPlan: emptyToUndefined(formData.get("treatmentPlan")),
+    suggestions: emptyToUndefined(formData.get("suggestions")),
     exercises: emptyToUndefined(formData.get("exercises")),
     modalities: mergeModalities(
       formData.getAll("modalities").map(String),
@@ -53,7 +53,7 @@ function parseClinicalFields(formData: FormData) {
     assessment: parsed.assessment ?? null,
     investigation: parsed.investigation ?? null,
     diagnosis: parsed.diagnosis ?? null,
-    treatmentPlan: parsed.treatmentPlan ?? null,
+    suggestions: parsed.suggestions ?? null,
     exercises: parsed.exercises ?? null,
     modalities: parsed.modalities,
   };

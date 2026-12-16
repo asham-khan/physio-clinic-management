@@ -102,8 +102,8 @@ model Patient {
   assessment             String?
   investigation          String?
   diagnosis              String?
-  treatmentPlan          String?
   exercises              String?
+  suggestions            String?
   modalities             String[]  @default([])
   referringDoctor        String?
   registrationDate       DateTime  @default(now())

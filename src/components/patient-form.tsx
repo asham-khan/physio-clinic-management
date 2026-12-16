@@ -159,22 +159,23 @@ export function ClinicalIntakeFields({ patient }: { patient?: Patient }) {
         defaultValue={patient?.investigation ?? undefined}
       />
       <TextArea label="Diagnosis" name="diagnosis" defaultValue={patient?.diagnosis ?? undefined} />
-      <TextArea
-        label="Treatment plan"
-        name="treatmentPlan"
-        defaultValue={patient?.treatmentPlan ?? undefined}
-        className="sm:col-span-2"
-      />
-      <TextArea
-        label="Exercises"
-        name="exercises"
-        placeholder="One per line, e.g. Bridges 3x12"
-        defaultValue={patient?.exercises ?? undefined}
-        className="sm:col-span-2"
-      />
-      <div className="sm:col-span-2">
+      <fieldset className="space-y-4 border-l-2 border-zinc-200 pl-4 dark:border-zinc-700 sm:col-span-2">
+        <legend className="mb-2 text-sm font-semibold text-zinc-900 dark:text-zinc-50">Treatment plan</legend>
         <ModalitiesPicker name="modalities" label="Modalities" defaultValue={patient?.modalities} />
-      </div>
+        <TextArea
+          label="Exercises"
+          name="exercises"
+          placeholder="One per line, e.g. Bridges 3x12"
+          defaultValue={patient?.exercises ?? undefined}
+        />
+      </fieldset>
+      <TextArea
+        label="Suggestions (things to avoid)"
+        name="suggestions"
+        placeholder="e.g. Avoid stairs, no heavy lifting, don't sit for long periods"
+        defaultValue={patient?.suggestions ?? undefined}
+        className="sm:col-span-2"
+      />
     </>
   );
 }

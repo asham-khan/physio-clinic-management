@@ -97,13 +97,15 @@ export default async function PatientDetailPage({ params }: { params: Promise<{ 
           <ReadOnlyField label="Assessment" value={patient.assessment} className="sm:col-span-2" />
           <ReadOnlyField label="Investigation" value={patient.investigation} />
           <ReadOnlyField label="Diagnosis" value={patient.diagnosis} />
-          <ReadOnlyField label="Treatment plan" value={patient.treatmentPlan} className="sm:col-span-2" />
-          <ReadOnlyField label="Exercises" value={patient.exercises} className="sm:col-span-2" />
-          <ReadOnlyField
-            label="Modalities"
-            value={patient.modalities.length ? patient.modalities.join(", ") : null}
-            className="sm:col-span-2"
-          />
+          <div className="space-y-3 border-l-2 border-zinc-200 pl-4 dark:border-zinc-700 sm:col-span-2">
+            <p className="font-semibold text-zinc-900 dark:text-zinc-50">Treatment plan</p>
+            <ReadOnlyField
+              label="Modalities"
+              value={patient.modalities.length ? patient.modalities.join(", ") : null}
+            />
+            <ReadOnlyField label="Exercises" value={patient.exercises} />
+          </div>
+          <ReadOnlyField label="Suggestions (things to avoid)" value={patient.suggestions} className="sm:col-span-2" />
         </dl>
       )}
 
