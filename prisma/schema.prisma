@@ -64,6 +64,7 @@ model User {
   createdVisits    Visit[]        @relation("VisitCreatedBy")
   createdCharges   VisitCharge[]  @relation("ChargeCreatedBy")
   createdPayments  Payment[]      @relation("PaymentCreatedBy")
+  approvedDevices  TrustedDevice[] @relation("DeviceApprovedBy")
 }
 
 model Session {
@@ -256,4 +257,18 @@ model SubmissionKey {
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
+}
+
+// A browser approved by the Owner/Admin (e.g. the clinic laptop). Clinic-only
+// roles (physio etc.) can sign in only from an approved device. The browser
+// holds a random secret in a long-lived cookie; only its sha256 is stored.
+model TrustedDevice {
+  id           String    @id @default(cuid())
+  name         String
+  tokenHash    String    @unique
+  approvedById String
+  approvedBy   User      @relation("DeviceApprovedBy", fields: [approvedById], references: [id])
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+  revokedAt    DateTime?
 }

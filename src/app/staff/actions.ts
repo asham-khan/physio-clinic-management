@@ -3,7 +3,15 @@
 import { z } from "zod";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import { requirePermission, hashPassword, revokeSessions, MIN_PASSWORD_LENGTH } from "@/lib/auth";
+import {
+  requirePermission,
+  hashPassword,
+  revokeSessions,
+  MIN_PASSWORD_LENGTH,
+  approveThisDevice,
+  getCurrentDevice,
+} from "@/lib/auth";
+import { CLINIC_DEVICE_ONLY_ROLES } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 
 const ASSIGNABLE_ROLES = ["ADMIN", "RECEPTIONIST", "PHYSIO", "ASSISTANT"] as const;
@@ -103,4 +111,34 @@ export async function resetStaffPasswordAction(
   // Never log the hash — just that it changed and how.
   await logAudit(actor.id, "user", userId, "UPDATE", { field: "password", via: "reset" });
   return { ok: true };
+}
+
+/** Owner/Admin approves the browser they're using now (e.g. the clinic laptop). */
+export async function approveThisDeviceAction(
+  _prevState: { error?: string } | undefined,
+  formData: FormData
+): Promise<{ error?: string }> {
+  const actor = await requirePermission("staff.manage");
+  const name = formData.get("name")?.toString().trim().slice(0, 60);
+  if (!name) return { error: "Give this device a name, e.g. “Clinic laptop”." };
+  if (await getCurrentDevice()) return { error: "This device is already approved." };
+
+  const device = await approveThisDevice(name, actor.id);
+  await logAudit(actor.id, "device", device.id, "CREATE", { name });
+  redirect("/staff#devices");
+}
+
+/**
+ * Revoke an approved device. Clinic-only staff signed in on it are signed out
+ * on their next click (getCurrentUser re-checks the device every request).
+ */
+export async function revokeDeviceAction(deviceId: string): Promise<void> {
+  const actor = await requirePermission("staff.manage");
+  const device = await prisma.trustedDevice.findUnique({ where: { id: deviceId } });
+  if (!device || device.revokedAt) return;
+  await prisma.trustedDevice.update({ where: { id: deviceId }, data: { revokedAt: new Date() } });
+  await logAudit(actor.id, "device", deviceId, "UPDATE", { revoked: true, name: device.name });
+  // Belt and braces: end every clinic-only session so nobody stays signed in.
+  await prisma.session.deleteMany({ where: { user: { role: { in: [...CLINIC_DEVICE_ONLY_ROLES] } } } });
+  redirect("/staff#devices");
 }

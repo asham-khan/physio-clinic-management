@@ -1,9 +1,10 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { createHash, randomBytes } from "node:crypto";
 import argon2 from "argon2";
 import { prisma } from "@/lib/prisma";
 import { hasPermission, CLINIC_DEVICE_ONLY_ROLES, type Permission } from "@/lib/permissions";
-import type { User } from "@prisma/client";
+import type { Role, TrustedDevice, User } from "@prisma/client";
 
 const SESSION_COOKIE = "clinic_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
@@ -16,15 +17,53 @@ export async function verifyPassword(hash: string, password: string): Promise<bo
   return argon2.verify(hash, password);
 }
 
-function fingerprint(ip: string | null, userAgent: string | null): string {
-  return `${ip ?? ""}|${userAgent ?? ""}`;
-}
-
+/** Client IP and browser, recorded on each session for the audit trail. */
 async function requestFingerprint() {
   const h = await headers();
   const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? h.get("x-real-ip");
   const userAgent = h.get("user-agent");
-  return { ip, userAgent, fp: fingerprint(ip, userAgent) };
+  return { ip, userAgent };
+}
+
+// ---------- Approved devices ----------
+// Clinic-only roles (physio, receptionist, assistant) may only use the app on
+// a browser the Owner/Admin approved — in practice the clinic laptop. The
+// browser keeps a random secret in a long-lived cookie; the database stores
+// only its sha256, so a database copy can't be used to impersonate a device.
+
+const DEVICE_COOKIE = "clinic_device";
+const DEVICE_COOKIE_MAX_AGE = 60 * 60 * 24 * 365 * 3; // 3 years
+
+function hashDeviceToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+export function requiresApprovedDevice(role: Role): boolean {
+  return CLINIC_DEVICE_ONLY_ROLES.includes(role);
+}
+
+/** The approved, non-revoked device this browser belongs to, if any. */
+export async function getCurrentDevice(): Promise<TrustedDevice | null> {
+  const token = (await cookies()).get(DEVICE_COOKIE)?.value;
+  if (!token || token.length < 32) return null;
+  const device = await prisma.trustedDevice.findUnique({ where: { tokenHash: hashDeviceToken(token) } });
+  return device && !device.revokedAt ? device : null;
+}
+
+/** Marks this browser as an approved device (Owner/Admin action). */
+export async function approveThisDevice(name: string, approvedById: string): Promise<TrustedDevice> {
+  const token = randomBytes(32).toString("base64url");
+  const device = await prisma.trustedDevice.create({
+    data: { name, tokenHash: hashDeviceToken(token), approvedById },
+  });
+  (await cookies()).set(DEVICE_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: DEVICE_COOKIE_MAX_AGE,
+    path: "/",
+  });
+  return device;
 }
 
 export async function createSession(userId: string): Promise<void> {
@@ -59,9 +98,8 @@ export async function destroySession(): Promise<void> {
 
 /**
  * Loads the current user from the session cookie. For clinic-device-only
- * roles (receptionist/physio/assistant), a mismatched IP/user-agent
- * fingerprint invalidates the session and forces re-login rather than
- * silently trusting a request from an unexpected network (see RBAC plan).
+ * roles (receptionist/physio/assistant) the browser must also be an approved
+ * device; if not (or the device was revoked) the session ends immediately.
  */
 export async function getCurrentUser(): Promise<User | null> {
   const cookieStore = await cookies();
@@ -74,13 +112,9 @@ export async function getCurrentUser(): Promise<User | null> {
   });
   if (!session || session.expiresAt < new Date()) return null;
 
-  if (CLINIC_DEVICE_ONLY_ROLES.includes(session.user.role)) {
-    const { fp } = await requestFingerprint();
-    const storedFp = fingerprint(session.ip, session.userAgent);
-    if (fp !== storedFp) {
-      await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
-      return null;
-    }
+  if (requiresApprovedDevice(session.user.role) && !(await getCurrentDevice())) {
+    await prisma.session.delete({ where: { id: session.id } }).catch(() => undefined);
+    return null;
   }
 
   return session.user;

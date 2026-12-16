@@ -152,7 +152,16 @@ shell history:
 ```
 
 Open `https://myclinic.duckdns.org`, sign in, and create the physios' accounts
-under **Staff**. On each phone, open the address and choose "Install app" /
+under **Staff**.
+
+**Approve the clinic laptop** (physios can only sign in on approved devices):
+on the clinic laptop, sign in as the owner or admin → **Staff → Approved
+devices** → name it "Clinic laptop" → **Approve this device** → sign out.
+Physios can now sign in on that laptop only. The owner and admin can sign in
+from anywhere. If the laptop is lost or replaced, press **Revoke** next to it
+and approve the new one.
+
+On the owner's phone, open the address and choose "Install app" /
 "Add to Home Screen".
 
 ## 10. Check backups work — do this once now
